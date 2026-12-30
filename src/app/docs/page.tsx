@@ -103,19 +103,19 @@ function SectionBlock({ section }: { section: DocSection }) {
     <section
       id={section.id}
       aria-labelledby={`${section.id}-heading`}
-      className="scroll-rise scroll-mt-24 border-t border-[rgba(255,255,255,0.08)] py-16 first:border-t-0 first:pt-0"
+      className="scroll-rise scroll-mt-24 border-t border-black/[0.08] py-16 first:border-t-0 first:pt-0"
     >
-      <header className="mb-10 flex items-start gap-5">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[rgba(139,92,246,0.3)] bg-[rgba(139,92,246,0.08)] text-violet-300">
-          <Icon className="h-5 w-5" aria-hidden="true" />
+      <header className="mb-9 flex items-start gap-4">
+        <span className="mt-1 flex h-10 w-10 shrink-0 items-center justify-center rounded-[10px] border border-black/[0.08] bg-white/80 text-[#22292A]">
+          <Icon className="h-[18px] w-[18px]" strokeWidth={1.7} aria-hidden="true" />
         </span>
         <div className="min-w-0">
-          <p className="mb-1.5 font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-[#71717A]">
+          <p className="mb-1 text-[11px] font-medium uppercase tracking-[0.12em] text-[#788081]">
             {section.number} · {section.group}
           </p>
           <h2
             id={`${section.id}-heading`}
-            className="text-[clamp(1.75rem,3.2vw,2.25rem)] font-medium leading-[1.15] tracking-[-0.02em] text-white"
+            className="font-serif text-[clamp(1.85rem,3.4vw,2.45rem)] font-normal leading-[1.12] tracking-[-0.02em] text-[#1D2425]"
           >
             {section.title}
           </h2>
@@ -132,27 +132,39 @@ function SectionBlock({ section }: { section: DocSection }) {
 
 function DocsTopBar() {
   return (
-    <header className="sticky top-0 z-50 border-b border-[rgba(255,255,255,0.08)] bg-[#07070A]/80 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between px-4 sm:px-6">
+    <header className="sticky top-0 z-50 border-b border-black/[0.06] bg-[#F0F0EF]/92 backdrop-blur-md">
+      <div className="mx-auto flex h-[68px] max-w-[1280px] items-center justify-between px-6 md:px-10">
         <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2.5">
-            <span className="relative h-6 w-6 shrink-0 overflow-hidden rounded-xs">
-              <Image src="/Automalogo.png" alt="Automa logo" width={24} height={24} className="h-full w-full object-contain" />
-            </span>
-            <span className="font-sans text-xs font-semibold uppercase tracking-[0.14em] text-white">{site.name}</span>
+          <Link
+            href="/"
+            className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] text-[#1D2425]"
+          >
+            <Image
+              src="/Automalogo.png"
+              alt="Automa logo"
+              width={22}
+              height={22}
+              priority
+              className="h-[22px] w-[22px] shrink-0 object-contain brightness-105 contrast-125 mix-blend-multiply"
+            />
+            <span>{site.name}</span>
           </Link>
-          <span className="h-4 w-px bg-[rgba(255,255,255,0.12)]" aria-hidden="true" />
-          <span className="rounded border border-[rgba(255,255,255,0.12)] bg-[#121218] px-2 py-0.5 font-mono text-[11px] uppercase tracking-wider text-[#9A9AA5]">
+          <span className="h-4 w-px bg-black/[0.12]" aria-hidden="true" />
+          <span className="rounded border border-black/[0.1] bg-white/70 px-2 py-0.5 text-[11px] font-medium tracking-[0.04em] text-[#555E60]">
             Docs
           </span>
         </div>
+
         <div className="flex items-center gap-5">
-          <Link href="/" className="hidden text-xs text-[#9A9AA5] transition-colors hover:text-white sm:inline">
-            Back to Automa
+          <Link
+            href="/"
+            className="hidden text-[13px] font-medium text-[#4D5556] transition-colors hover:text-[#1D2425] sm:inline"
+          >
+            Back to Home
           </Link>
           <Link
             href="/#vision"
-            className="rounded bg-white px-3.5 py-1.5 text-xs font-medium text-black transition-colors hover:bg-neutral-200"
+            className="rounded-[7px] bg-[#22292A] px-4 py-1.5 text-[13px] font-medium text-[#F0F0EF] transition-colors hover:bg-[#191F20]"
           >
             {site.hero.primaryCta}
           </Link>
@@ -164,69 +176,62 @@ function DocsTopBar() {
 
 export default function DocsPage() {
   return (
-    <div className="min-h-screen bg-[#07070A] text-white">
+    <div className="min-h-screen bg-[#F0F0EF] text-[#1D2425]">
       <a
         href="#docs-main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-sm focus:bg-white focus:px-4 focus:py-2 focus:text-xs focus:text-black"
+        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-[#22292A] focus:px-4 focus:py-2 focus:text-xs focus:text-[#F0F0EF]"
       >
         Skip to content
       </a>
 
       <DocsTopBar />
 
-      {/* Hero */}
-      <div className="relative overflow-hidden">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-x-0 -top-40 h-[520px] bg-[radial-gradient(ellipse_at_top,rgba(139,92,246,0.22),transparent_62%)]"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 bg-[linear-gradient(rgba(255,255,255,0.025)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,0.025)_1px,transparent_1px)] bg-[size:56px_56px] [mask-image:radial-gradient(ellipse_at_top,black,transparent_70%)]"
-        />
-
-        <div className="relative mx-auto max-w-[1280px] px-4 pb-16 pt-16 sm:px-6 sm:pt-24">
+      {/* Editorial Docs Hero */}
+      <div className="relative overflow-hidden border-b border-black/[0.06]">
+        <div className="mx-auto max-w-[1280px] px-6 pt-16 pb-16 sm:pt-24 md:px-10">
           <div className="max-w-3xl">
-            <div className="mb-5 inline-flex items-center gap-2 rounded-full border border-[rgba(139,92,246,0.3)] bg-[rgba(139,92,246,0.08)] px-3 py-1 font-mono text-[11px] font-medium uppercase tracking-wider text-violet-300">
-              <span className="h-1.5 w-1.5 rounded-full bg-violet-400" aria-hidden="true" />
+            <p className="mb-4 text-[12px] font-medium uppercase tracking-[0.14em] text-[#788081]">
               {docs.title}
-            </div>
-            <h1 className="text-[clamp(2.5rem,6vw,4rem)] font-medium leading-[1.03] tracking-[-0.025em] text-white">
-              <span className="block font-sans">{docs.eyebrowSans}</span>
-              <span className="block font-serif italic font-normal text-[#E4E4E7]">{docs.headlineSerif}</span>
+            </p>
+            <h1 className="font-serif text-[clamp(2.8rem,5.8vw,4.6rem)] font-normal leading-[1.03] tracking-[-0.028em] text-[#1D2425]">
+              {docs.eyebrowSans}
+              <br />
+              {docs.headlineSerif}
             </h1>
-            <p className="mt-6 max-w-2xl text-base leading-[1.75] text-[#9A9AA5] sm:text-lg">{docs.intro}</p>
+            <p className="mt-5 max-w-2xl text-[15.5px] leading-[1.7] text-[#4E5657] sm:text-[16.5px]">
+              {docs.intro}
+            </p>
           </div>
 
-          {/* Status panel */}
-          <div className="mt-12 grid gap-px overflow-hidden rounded-2xl border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.08)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.3fr)]">
-            <div className="bg-[#0E0E13] p-6 sm:p-8">
-              <p className="mb-3 font-mono text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
+          {/* Signature dark slate status panel matching the hero floating card */}
+          <div className="mt-12 grid gap-px overflow-hidden rounded-[16px] border border-white/[0.06] bg-white/[0.08] text-[#F0F0EF] shadow-[0_26px_60px_-20px_rgba(18,26,27,0.34)] lg:grid-cols-[minmax(0,1fr)_minmax(0,1.35fr)]">
+            <div className="bg-[#22292A] p-7 sm:p-8">
+              <p className="mb-3 text-[11px] font-medium uppercase tracking-[0.12em] text-[#98A2A4]">
                 Documentation status
               </p>
-              <p className="text-sm leading-[1.75] text-[#9A9AA5]">{docs.status}</p>
-              <p className="mt-6 inline-flex items-center gap-2 font-mono text-[11px] uppercase tracking-wider text-[#71717A]">
+              <p className="text-[14px] leading-[1.7] text-[#C8CFD0]">{docs.status}</p>
+              <p className="mt-6 inline-flex items-center gap-2 text-[11px] uppercase tracking-[0.12em] text-[#98A2A4]">
                 Network focus
-                <span className="rounded border border-[rgba(255,255,255,0.12)] bg-[#121218] px-2 py-0.5 text-white">
+                <span className="rounded border border-white/[0.14] bg-white/[0.06] px-2 py-0.5 text-[#F0F0EF]">
                   {docs.network}
                 </span>
               </p>
             </div>
-            <dl className="grid bg-[#0E0E13] p-6 sm:grid-cols-2 sm:gap-x-8 sm:gap-y-6 sm:p-8">
+            <dl className="grid bg-[#262E2F] p-7 sm:grid-cols-2 sm:gap-x-8 sm:gap-y-6 sm:p-8">
               {docs.statusLegend.map((item) => (
                 <div key={item.label} className="mb-5 flex flex-col gap-2 sm:mb-0">
                   <dt>
-                    <StatusPill status={item.label} />
+                    <StatusPill status={item.label} tone="dark" />
                   </dt>
-                  <dd className="text-[13px] leading-relaxed text-[#9A9AA5]">{item.text}</dd>
+                  <dd className="text-[13px] leading-relaxed text-[#BCC4C5]">{item.text}</dd>
                 </div>
               ))}
             </dl>
           </div>
 
-          {/* Quick start */}
+          {/* Quick start cards */}
           <div className="mt-12">
-            <p className="mb-4 font-mono text-[11px] font-medium uppercase tracking-wider text-[#71717A]">
+            <p className="mb-4 text-[11px] font-medium uppercase tracking-[0.12em] text-[#788081]">
               Start with
             </p>
             <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
@@ -234,17 +239,20 @@ export default function DocsPage() {
                 <a
                   key={card.title}
                   href={card.href}
-                  className="group relative flex flex-col gap-4 rounded-2xl border border-[rgba(255,255,255,0.08)] bg-[#0E0E13] p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-[rgba(139,92,246,0.4)] hover:bg-[#121218]"
+                  className="group flex flex-col gap-4 rounded-[14px] border border-black/[0.07] bg-white/75 p-6 transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.14] hover:bg-white"
                 >
-                  <span className="flex h-10 w-10 items-center justify-center rounded-lg border border-[rgba(139,92,246,0.3)] bg-[rgba(139,92,246,0.08)] text-violet-300">
-                    <card.icon className="h-4.5 w-4.5" aria-hidden="true" />
+                  <span className="flex h-9 w-9 items-center justify-center rounded-[9px] bg-[#22292A] text-[#F0F0EF]">
+                    <card.icon className="h-4 w-4" strokeWidth={1.7} aria-hidden="true" />
                   </span>
                   <div>
-                    <p className="flex items-center gap-1.5 text-sm font-semibold text-white">
+                    <p className="flex items-center gap-1.5 text-[14.5px] font-medium text-[#1D2425]">
                       {card.title}
-                      <ArrowUpRight className="h-3.5 w-3.5 text-[#52525B] transition-colors group-hover:text-violet-300" aria-hidden="true" />
+                      <ArrowUpRight
+                        className="h-3.5 w-3.5 text-[#788081] transition-colors group-hover:text-[#1D2425]"
+                        aria-hidden="true"
+                      />
                     </p>
-                    <p className="mt-1.5 text-[13px] leading-relaxed text-[#9A9AA5]">{card.body}</p>
+                    <p className="mt-1.5 text-[13px] leading-relaxed text-[#555E60]">{card.body}</p>
                   </div>
                 </a>
               ))}
@@ -253,19 +261,22 @@ export default function DocsPage() {
         </div>
       </div>
 
-      {/* Body */}
-      <div id="docs-main" className="mx-auto grid max-w-[1280px] gap-12 px-4 pb-28 sm:px-6 lg:grid-cols-[240px_minmax(0,1fr)] lg:gap-16">
+      {/* Main reading layout */}
+      <div
+        id="docs-main"
+        className="mx-auto grid max-w-[1280px] gap-12 px-6 pt-16 pb-20 md:px-10 lg:grid-cols-[248px_minmax(0,1fr)] lg:gap-16"
+      >
         <aside className="hidden lg:block">
-          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pb-6 pr-2 pt-2">
+          <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto pb-6 pr-2 pt-1">
             <DocsSidebar groups={sidebarGroups} />
           </div>
         </aside>
 
         <div className="min-w-0 max-w-[820px]">
-          <details className="mb-10 rounded-2xl border border-[rgba(255,255,255,0.08)] bg-[#0E0E13] p-5 lg:hidden">
-            <summary className="flex cursor-pointer items-center justify-between text-sm font-medium text-white">
+          <details className="mb-10 rounded-[14px] border border-black/[0.08] bg-white/75 p-5 lg:hidden">
+            <summary className="flex cursor-pointer items-center justify-between text-sm font-medium text-[#1D2425]">
               All sections
-              <ArrowRight className="h-4 w-4 text-[#71717A]" aria-hidden="true" />
+              <ArrowRight className="h-4 w-4 text-[#788081]" aria-hidden="true" />
             </summary>
             <div className="mt-5">
               <DocsSidebar groups={sidebarGroups} />
@@ -276,13 +287,29 @@ export default function DocsPage() {
             <SectionBlock key={section.id} section={section} />
           ))}
 
-          <div className="mt-8 flex flex-col gap-4 border-t border-[rgba(255,255,255,0.08)] pt-8 text-xs text-[#71717A] sm:flex-row sm:items-center sm:justify-between">
-            <p>{site.footer.legal}</p>
-            <Link href="/" className="text-[#9A9AA5] transition-colors hover:text-white">
+          <div className="mt-10 flex flex-col gap-4 border-t border-black/[0.08] pt-8 text-[12.5px] text-[#6E7778] sm:flex-row sm:items-center sm:justify-between">
+            <p>{site.footer.legal}. All rights reserved.</p>
+            <Link href="/" className="text-[#3B4243] transition-colors hover:text-[#1D2425]">
               Back to Automa
             </Link>
           </div>
         </div>
+      </div>
+
+      {/* Matching monochrome skyline finish */}
+      <div className="relative w-full select-none overflow-hidden">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-[#F0F0EF] to-transparent"
+        />
+        <Image
+          src="/footer-skyline.jpg"
+          alt=""
+          width={1344}
+          height={756}
+          sizes="100vw"
+          className="block h-[220px] w-full object-cover object-bottom brightness-[1.065] contrast-[1.06] mix-blend-multiply sm:h-[300px] md:h-[360px]"
+        />
       </div>
     </div>
   );

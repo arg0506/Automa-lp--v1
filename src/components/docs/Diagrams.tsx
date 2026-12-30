@@ -1,15 +1,18 @@
 import type { DiagramName } from "@/content/docs";
 
-// Inline SVG diagrams. Each uses a fixed viewBox so it scales with the column.
-// Colors follow the landing page tokens: near-black panels, white ink, violet accent.
+// Inline SVG diagrams styled to match the light editorial / dark slate landing palette.
 
-const ink = "#E4E4E7";
-const muted = "#9A9AA5";
-const dim = "#71717A";
-const edge = "rgba(255,255,255,0.22)";
-const panel = "#0E0E13";
-const accentFill = "rgba(139,92,246,0.12)";
-const accentStroke = "rgba(139,92,246,0.6)";
+const ink = "#1D2425";
+const lightInk = "#F0F0EF";
+const muted = "#555E60";
+const lightMuted = "#C2CACB";
+const dim = "#788081";
+const edge = "rgba(29,36,37,0.30)";
+const arrowHead = "rgba(29,36,37,0.62)";
+const panel = "#FFFFFF";
+const accentFill = "#22292A";
+const accentStroke = "#22292A";
+const softPlum = "#9C7B99";
 
 type Tone = "default" | "accent" | "dim";
 
@@ -30,18 +33,24 @@ function Node({
   sub?: string;
   tone?: Tone;
 }) {
-  const fill = tone === "accent" ? accentFill : panel;
+  const fill = tone === "accent" ? accentFill : tone === "dim" ? "#F4F4F2" : panel;
   const stroke =
-    tone === "accent" ? accentStroke : tone === "dim" ? "rgba(255,255,255,0.07)" : "rgba(255,255,255,0.16)";
+    tone === "accent"
+      ? accentStroke
+      : tone === "dim"
+        ? "rgba(29,36,37,0.12)"
+        : "rgba(29,36,37,0.18)";
+  const titleFill = tone === "accent" ? lightInk : ink;
+  const subFill = tone === "accent" ? lightMuted : tone === "dim" ? dim : muted;
   const titleY = sub ? y + h / 2 - 2 : y + h / 2 + 5;
   return (
     <g>
-      <rect x={x} y={y} width={w} height={h} rx={10} fill={fill} stroke={stroke} strokeWidth={1.2} />
-      <text x={x + w / 2} y={titleY} textAnchor="middle" fontSize={14} fontWeight={600} fill={ink}>
+      <rect x={x} y={y} width={w} height={h} rx={10} fill={fill} stroke={stroke} strokeWidth={1.1} />
+      <text x={x + w / 2} y={titleY} textAnchor="middle" fontSize={13.5} fontWeight={600} fill={titleFill}>
         {title}
       </text>
       {sub && (
-        <text x={x + w / 2} y={y + h / 2 + 14} textAnchor="middle" fontSize={11} fill={tone === "dim" ? dim : muted}>
+        <text x={x + w / 2} y={y + h / 2 + 14} textAnchor="middle" fontSize={11} fill={subFill}>
           {sub}
         </text>
       )}
@@ -69,7 +78,7 @@ function Arrow({
   ly?: number;
 }) {
   const a = Math.atan2(y2 - y1, x2 - x1);
-  const head = 7;
+  const head = 6.5;
   const left = [x2 - head * Math.cos(a - 0.45), y2 - head * Math.sin(a - 0.45)];
   const right = [x2 - head * Math.cos(a + 0.45), y2 - head * Math.sin(a + 0.45)];
   return (
@@ -80,12 +89,12 @@ function Arrow({
         x2={x2}
         y2={y2}
         stroke={edge}
-        strokeWidth={1.4}
+        strokeWidth={1.25}
         strokeDasharray={dashed ? "5 5" : undefined}
       />
-      <polygon points={`${x2},${y2} ${left[0]},${left[1]} ${right[0]},${right[1]}`} fill="rgba(255,255,255,0.55)" />
+      <polygon points={`${x2},${y2} ${left[0]},${left[1]} ${right[0]},${right[1]}`} fill={arrowHead} />
       {label && (
-        <text x={(x1 + x2) / 2 + lx} y={(y1 + y2) / 2 + ly} textAnchor="middle" fontSize={11} fill={dim}>
+        <text x={(x1 + x2) / 2 + lx} y={(y1 + y2) / 2 + ly} textAnchor="middle" fontSize={11} fill={muted}>
           {label}
         </text>
       )}
@@ -95,7 +104,7 @@ function Arrow({
 
 function Frame({ w, h, label, children }: { w: number; h: number; label: string; children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded border border-[rgba(255,255,255,0.08)] bg-[#0A0A0F] p-4 sm:p-6">
+    <div className="overflow-x-auto rounded-[14px] border border-black/[0.07] bg-white/80 p-4 sm:p-6">
       <svg
         role="img"
         aria-label={label}
@@ -117,7 +126,7 @@ function Overview() {
       <Node x={560} y={24} w={200} title="Service provider" sub="Price, identity, payment flow" />
 
       <Node x={170} y={150} w={460} h={100} tone="accent" title="Automa" sub="Policy engine · Agent wallets · Audit trail" />
-      <text x={614} y={172} textAnchor="end" fontSize={10} fill={accentStroke} letterSpacing={1.2}>
+      <text x={614} y={172} textAnchor="end" fontSize={10} fill="#E5B7D5" letterSpacing={1.2}>
         PLANNED
       </text>
 
@@ -169,7 +178,7 @@ function Sequence() {
         const x = 15 + i * (w + gap);
         return (
           <g key={s.n}>
-            <text x={x + w / 2} y={36} textAnchor="middle" fontSize={11} fill={dim} fontFamily="monospace">
+            <text x={x + w / 2} y={36} textAnchor="middle" fontSize={11} fill={dim}>
               {s.n}
             </text>
             <Node x={x} y={46} w={w} h={68} tone={i === 3 || i === 4 ? "accent" : "default"} title={s.name} sub={s.actor} />
@@ -199,23 +208,23 @@ function Balance() {
       <text x={40} y={34} fontSize={13} fontWeight={600} fill={ink}>
         Wallet balance · total 10.00
       </text>
-      <rect x={sx} y={46} width={scale(spent)} height={44} rx={6} fill="#2A2A33" />
-      <rect x={rx} y={46} width={scale(reserved)} height={44} fill="#6D4AC4" />
-      <rect x={ax} y={46} width={scale(available)} height={44} rx={6} fill="#E4E4E7" />
-      <text x={sx + scale(spent) / 2} y={73} textAnchor="middle" fontSize={12} fill={ink}>
+      <rect x={sx} y={46} width={scale(spent)} height={44} rx={6} fill="#22292A" />
+      <rect x={rx} y={46} width={scale(reserved)} height={44} fill={softPlum} />
+      <rect x={ax} y={46} width={scale(available)} height={44} rx={6} fill="#E4E4E1" />
+      <text x={sx + scale(spent) / 2} y={73} textAnchor="middle" fontSize={12} fill="#F0F0EF">
         Spent 3.00
       </text>
       <text x={rx + scale(reserved) / 2} y={73} textAnchor="middle" fontSize={12} fill="#FFFFFF">
         Reserved 1.50
       </text>
-      <text x={ax + scale(available) / 2} y={73} textAnchor="middle" fontSize={12} fill="#07070A">
+      <text x={ax + scale(available) / 2} y={73} textAnchor="middle" fontSize={12} fill={ink}>
         Available 5.50
       </text>
 
       <text x={40} y={142} fontSize={13} fontWeight={600} fill={ink}>
         Daily budget · limit 10.00
       </text>
-      <rect x={sx} y={154} width={scale(spent + reserved)} height={44} rx={6} fill="#6D4AC4" />
+      <rect x={sx} y={154} width={scale(spent + reserved)} height={44} rx={6} fill="#22292A" />
       <rect
         x={sx + scale(spent + reserved)}
         y={154}
@@ -223,10 +232,10 @@ function Balance() {
         height={44}
         rx={6}
         fill="none"
-        stroke="rgba(255,255,255,0.3)"
+        stroke="rgba(29,36,37,0.28)"
         strokeDasharray="5 5"
       />
-      <text x={sx + scale(spent + reserved) / 2} y={181} textAnchor="middle" fontSize={12} fill="#FFFFFF">
+      <text x={sx + scale(spent + reserved) / 2} y={181} textAnchor="middle" fontSize={12} fill="#F0F0EF">
         Used 4.50
       </text>
       <text x={sx + scale(spent + reserved) + scale(total - spent - reserved) / 2} y={181} textAnchor="middle" fontSize={12} fill={muted}>
@@ -259,9 +268,9 @@ function PolicyPipeline() {
         const y = 20 + i * 36;
         return (
           <g key={c}>
-            <rect x={30} y={y} width={500} height={28} rx={6} fill={panel} stroke="rgba(255,255,255,0.08)" />
-            <circle cx={50} cy={y + 14} r={9} fill="none" stroke="rgba(255,255,255,0.22)" />
-            <text x={50} y={y + 18} textAnchor="middle" fontSize={10} fill={muted} fontFamily="monospace">
+            <rect x={30} y={y} width={500} height={28} rx={6} fill="#F7F7F5" stroke="rgba(29,36,37,0.10)" />
+            <circle cx={50} cy={y + 14} r={9} fill="none" stroke="rgba(29,36,37,0.24)" />
+            <text x={50} y={y + 18} textAnchor="middle" fontSize={10} fill={muted}>
               {i + 1}
             </text>
             <text x={70} y={y + 18} fontSize={12.5} fill={ink}>
@@ -343,7 +352,16 @@ function Integration() {
 function TrustBoundary() {
   return (
     <Frame w={800} h={390} label="Off-chain components and on-chain components, separated by a trust boundary">
-      <rect x={20} y={20} width={760} height={160} rx={14} fill="rgba(255,255,255,0.02)" stroke="rgba(255,255,255,0.14)" strokeDasharray="6 6" />
+      <rect
+        x={20}
+        y={20}
+        width={760}
+        height={160}
+        rx={14}
+        fill="#F7F7F5"
+        stroke="rgba(29,36,37,0.16)"
+        strokeDasharray="6 6"
+      />
       <text x={38} y={44} fontSize={11} fontWeight={600} fill={muted} letterSpacing={1.5}>
         OFF-CHAIN · APPLICATION AND OPERATIONS
       </text>
@@ -354,18 +372,26 @@ function TrustBoundary() {
         Notifications, indexing, analytics, and integration management
       </text>
 
-      <line x1={20} y1={210} x2={780} y2={210} stroke="rgba(139,92,246,0.7)" strokeWidth={1.4} strokeDasharray="2 6" />
-      <text x={780} y={204} textAnchor="end" fontSize={11} fill={accentStroke}>
+      <line x1={20} y1={210} x2={780} y2={210} stroke={softPlum} strokeWidth={1.4} strokeDasharray="3 5" />
+      <text x={780} y={204} textAnchor="end" fontSize={11} fill="#7B5E78">
         trust boundary
       </text>
 
-      <rect x={20} y={226} width={760} height={144} rx={14} fill="rgba(139,92,246,0.04)" stroke="rgba(139,92,246,0.3)" />
-      <text x={38} y={250} fontSize={11} fontWeight={600} fill={muted} letterSpacing={1.5}>
+      <rect
+        x={20}
+        y={226}
+        width={760}
+        height={144}
+        rx={14}
+        fill="rgba(34,41,42,0.04)"
+        stroke="rgba(34,41,42,0.2)"
+      />
+      <text x={38} y={250} fontSize={11} fontWeight={600} fill={ink} letterSpacing={1.5}>
         ON-CHAIN · NEAR PROTOCOL
       </text>
-      <Node x={50} y={266} w={200} h={56} title="Asset transfers" sub="Supported by the network" tone="dim" />
-      <Node x={300} y={266} w={200} h={56} title="Contract rules" sub="Only if implemented" tone="dim" />
-      <Node x={550} y={266} w={200} h={56} title="Public records" sub="Verifiable contract state" tone="dim" />
+      <Node x={50} y={266} w={200} h={56} title="Asset transfers" sub="Supported by the network" />
+      <Node x={300} y={266} w={200} h={56} title="Contract rules" sub="Only if implemented" />
+      <Node x={550} y={266} w={200} h={56} title="Public records" sub="Verifiable contract state" />
       <text x={400} y={345} textAnchor="middle" fontSize={11} fill={dim}>
         Off-chain rules protect only as far as the server is trusted. On-chain rules hold where contracts enforce them.
       </text>

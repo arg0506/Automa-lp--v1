@@ -82,7 +82,7 @@ export const docs = {
         {
           type: "diagram",
           name: "overview",
-          caption: "Automa sits between the agent and the services it pays. Blue marks the core product, which is planned.",
+          caption: "Automa sits between the agent and the services it pays. The dark slate block marks the core product, which is planned.",
         },
         { type: "h3", text: "What Automa aims to provide" },
         {

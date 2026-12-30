@@ -6,7 +6,6 @@ import { Search } from "lucide-react";
 type Item = { id: string; number: string; title: string };
 type Group = { group: string; items: Item[] };
 
-// Lists every section, filters by title, and highlights the section in view.
 export default function DocsSidebar({ groups }: { groups: Group[] }) {
   const [query, setQuery] = useState("");
   const [active, setActive] = useState("");
@@ -38,19 +37,27 @@ export default function DocsSidebar({ groups }: { groups: Group[] }) {
     <nav aria-label="Documentation sections" className="flex flex-col gap-6">
       <label className="relative block">
         <span className="sr-only">Search sections</span>
-        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#71717A]" />
+        <Search
+          aria-hidden="true"
+          className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#788081]"
+        />
         <input
           type="search"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Escape" && query) {
+              setQuery("");
+            }
+          }}
           placeholder="Search sections"
-          className="w-full rounded-lg border border-[rgba(255,255,255,0.08)] bg-[#0E0E13] py-2 pl-9 pr-3 text-[13px] text-white placeholder:text-[#52525B] transition-colors focus:border-[#8B5CF6]/60 focus:outline-none"
+          className="w-full rounded-[10px] border border-black/[0.08] bg-white/80 py-2 pl-9 pr-3 text-[13px] text-[#1D2425] placeholder:text-[#788081] transition-colors focus:border-[#22292A]/40 focus:bg-white focus:outline-none"
         />
       </label>
 
       {filtered.map((g) => (
         <div key={g.group}>
-          <p className="mb-2 px-3 font-mono text-[10px] font-medium uppercase tracking-[0.16em] text-[#71717A]">
+          <p className="mb-2 px-3 text-[11px] font-medium uppercase tracking-[0.12em] text-[#7D8586]">
             {g.group}
           </p>
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
@@ -63,14 +70,21 @@ export default function DocsSidebar({ groups }: { groups: Group[] }) {
                     aria-current={isActive ? "location" : undefined}
                     className={`relative flex items-baseline gap-3 rounded-md px-3 py-1.5 text-[13px] transition-colors ${
                       isActive
-                        ? "bg-[#14141C] text-white"
-                        : "text-[#9A9AA5] hover:bg-[#121218] hover:text-white"
+                        ? "bg-black/[0.05] font-medium text-[#1D2425]"
+                        : "text-[#555E60] hover:bg-black/[0.03] hover:text-[#1D2425]"
                     }`}
                   >
                     {isActive && (
-                      <span aria-hidden="true" className="absolute inset-y-1.5 left-0 w-0.5 rounded-full bg-[#8B5CF6]" />
+                      <span
+                        aria-hidden="true"
+                        className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-[#22292A]"
+                      />
                     )}
-                    <span className={`font-mono text-[11px] ${isActive ? "text-[#8B5CF6]" : "text-[#52525B]"}`}>
+                    <span
+                      className={`text-[11px] tabular-nums ${
+                        isActive ? "text-[#1D2425]" : "text-[#8A9293]"
+                      }`}
+                    >
                       {item.number}
                     </span>
                     <span>{item.title}</span>
@@ -83,7 +97,7 @@ export default function DocsSidebar({ groups }: { groups: Group[] }) {
       ))}
 
       {filtered.length === 0 && (
-        <p className="px-3 text-[13px] text-[#71717A]">No sections match “{query}”.</p>
+        <p className="px-3 text-[13px] text-[#6E7778]">No sections match “{query}”.</p>
       )}
     </nav>
   );
