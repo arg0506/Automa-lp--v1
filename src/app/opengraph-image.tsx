@@ -17,78 +17,163 @@ export default async function Image() {
           width: "100%",
           display: "flex",
           flexDirection: "column",
-          alignItems: "center",
-          justifyContent: "center",
-          backgroundColor: "#FAFAFA",
-          position: "relative",
+          justifyContent: "space-between",
+          backgroundColor: "#F0F0EF",
+          padding: "56px 68px",
           fontFamily: "system-ui, sans-serif",
-          padding: "60px 80px",
-          textAlign: "center",
-          border: "16px solid #FFFFFF",
+          position: "relative",
+          color: "#1D2425",
         }}
       >
-        {/* Subtle grid pattern */}
+        {/* Ambient horizon accent bar along the bottom */}
         <div
           style={{
             position: "absolute",
-            inset: 0,
-            border: "1px solid #E5E5E7",
-            margin: "40px",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: "148px",
+            background:
+              "linear-gradient(180deg, rgba(240,240,239,0) 0%, #22292A 100%)",
+          }}
+        />
+        <div
+          style={{
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: "84px",
+            background:
+              "linear-gradient(90deg, rgba(104,168,160,0.28) 0%, rgba(229,183,213,0.34) 48%, rgba(143,164,220,0.30) 100%)",
           }}
         />
 
-        {/* Brand */}
+        {/* Top bar */}
         <div
           style={{
             display: "flex",
             alignItems: "center",
-            gap: "8px",
-            border: "1px solid #E5E5E7",
-            backgroundColor: "#FFFFFF",
-            padding: "8px 20px",
-            borderRadius: "4px",
-            marginBottom: "32px",
-            color: "#71717A",
-            fontSize: "14px",
-            fontWeight: 600,
-            textTransform: "uppercase",
-            letterSpacing: "0.1em",
+            justifyContent: "space-between",
+            position: "relative",
           }}
         >
-          {site.name} AI
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "12px",
+              border: "1px solid rgba(29,36,37,0.14)",
+              padding: "8px 18px",
+              borderRadius: "4px",
+              fontSize: "16px",
+              fontWeight: 600,
+              letterSpacing: "0.1em",
+              textTransform: "uppercase",
+              fontFamily: "Georgia, serif",
+            }}
+          >
+            {site.name}
+          </div>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: "8px",
+              fontSize: "14px",
+              color: "#555E60",
+              letterSpacing: "0.06em",
+              textTransform: "uppercase",
+            }}
+          >
+            <div
+              style={{
+                width: "8px",
+                height: "8px",
+                borderRadius: "9999px",
+                backgroundColor: "#68A8A0",
+              }}
+            />
+            Built on NEAR Protocol
+          </div>
         </div>
 
-        {/* Headline */}
+        {/* Center headline + dark slate command card */}
         <div
           style={{
             display: "flex",
             flexDirection: "column",
             alignItems: "center",
-            fontSize: "56px",
-            lineHeight: 1.15,
-            color: "#0A0A0A",
-            maxWidth: "960px",
-            marginBottom: "24px",
-            letterSpacing: "-0.02em",
+            textAlign: "center",
+            position: "relative",
+            marginTop: "-8px",
           }}
         >
-          <span>{site.hero.headlineSans}</span>
-          <span style={{ fontStyle: "italic", fontFamily: "Georgia, serif" }}>
-            {site.hero.headlineSerif}
-          </span>
+          <div
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              alignItems: "center",
+              fontFamily: "Georgia, serif",
+              fontSize: "64px",
+              lineHeight: 1.06,
+              letterSpacing: "-0.025em",
+              color: "#1D2425",
+            }}
+          >
+            <span>{site.hero.headlineSans}</span>
+            <span>{site.hero.headlineSerif}</span>
+          </div>
+
+          <div
+            style={{
+              marginTop: "20px",
+              fontSize: "21px",
+              lineHeight: 1.45,
+              color: "#4E5657",
+              maxWidth: "740px",
+            }}
+          >
+            {site.hero.subtitle}
+          </div>
+
+          <div
+            style={{
+              marginTop: "36px",
+              width: "620px",
+              backgroundColor: "#22292A",
+              color: "#E4E9E9",
+              borderRadius: "14px",
+              padding: "22px 26px",
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "space-between",
+              border: "1px solid rgba(255,255,255,0.08)",
+              boxShadow: "0 24px 60px -16px rgba(18,26,27,0.45)",
+              fontSize: "17px",
+            }}
+          >
+            <span>Allow my agent to pay up to 5 NEAR a week</span>
+            <div
+              style={{
+                width: "34px",
+                height: "34px",
+                borderRadius: "7px",
+                backgroundColor: "#FFFFFF",
+                color: "#1D2425",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                fontWeight: 700,
+                fontSize: "18px",
+              }}
+            >
+              ↑
+            </div>
+          </div>
         </div>
 
-        {/* Subtitle */}
-        <div
-          style={{
-            fontSize: "20px",
-            lineHeight: 1.5,
-            color: "#71717A",
-            maxWidth: "760px",
-          }}
-        >
-          {site.hero.subtitle}
-        </div>
+        <div style={{ height: "12px" }} />
       </div>
     ),
     {
