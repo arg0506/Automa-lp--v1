@@ -27,6 +27,7 @@ export default function BuiltOnNear() {
                   alt=""
                   width={15}
                   height={15}
+                  unoptimized
                   className="h-[15px] w-[15px] rounded-sm object-contain opacity-95"
                 />
                 <span>NEAR Protocol</span>

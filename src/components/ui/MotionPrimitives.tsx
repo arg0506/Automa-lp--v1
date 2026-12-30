@@ -33,7 +33,9 @@ export function ScrollProgressBar() {
   );
 }
 
-/** Masked baseline-slide reveal for multi-line display headings. */
+/** Masked baseline-slide reveal for multi-line display headings.
+ * Observes the outer non-transformed box so overflow-hidden never prevents whileInView from firing.
+ */
 export function TextLineReveal({
   lines,
   className,
@@ -45,26 +47,47 @@ export function TextLineReveal({
 }) {
   const reduce = useReducedMotion();
 
+  if (reduce) {
+    return (
+      <span className={cn("block", className)}>
+        {lines.map((line, idx) => (
+          <span key={`${line}-${idx}`} className="block">
+            {line}
+          </span>
+        ))}
+      </span>
+    );
+  }
+
   return (
-    <span className={cn("block", className)}>
+    <motion.span
+      className={cn("block", className)}
+      initial="hidden"
+      whileInView="visible"
+      viewport={{ once: true, amount: "some" }}
+    >
       {lines.map((line, idx) => (
-        <span key={`${line}-${idx}`} className="block overflow-hidden pb-[0.06em] -mb-[0.06em]">
+        <span key={`${line}-${idx}`} className="block overflow-hidden pb-[0.08em] -mb-[0.08em]">
           <motion.span
             className="block will-change-transform"
-            initial={reduce ? { y: 0, opacity: 1 } : { y: "106%", opacity: 0.2 }}
-            whileInView={{ y: "0%", opacity: 1 }}
-            viewport={{ once: true, amount: 0.25 }}
-            transition={{
-              duration: 0.72,
-              delay: delay + idx * 0.09,
-              ease: EASE,
+            variants={{
+              hidden: { y: "100%", opacity: 0 },
+              visible: {
+                y: "0%",
+                opacity: 1,
+                transition: {
+                  duration: 0.72,
+                  delay: delay + idx * 0.09,
+                  ease: EASE,
+                },
+              },
             }}
           >
             {line}
           </motion.span>
         </span>
       ))}
-    </span>
+    </motion.span>
   );
 }
 
@@ -84,7 +107,7 @@ export function DividerDraw({
       aria-hidden="true"
       initial={reduce ? { scaleX: 1 } : { scaleX: 0 }}
       whileInView={{ scaleX: 1 }}
-      viewport={{ once: true, amount: 0.2 }}
+      viewport={{ once: true, amount: "some" }}
       transition={{ duration: 0.85, delay, ease: EASE }}
       style={{ transformOrigin: "0% 50%" }}
       className={cn(
@@ -110,7 +133,7 @@ export function VerticalRule({
       aria-hidden="true"
       initial={reduce ? { scaleY: 1 } : { scaleY: 0 }}
       whileInView={{ scaleY: 1 }}
-      viewport={{ once: true, amount: 0.2 }}
+      viewport={{ once: true, amount: "some" }}
       transition={{ duration: 0.7, delay, ease: EASE }}
       style={{ transformOrigin: "50% 0%" }}
       className={cn("hidden w-px bg-white/[0.09] md:block", className)}
@@ -138,7 +161,10 @@ export function ParallaxShift({
 
   return (
     <div ref={ref} className={cn("relative", className)}>
-      <motion.div style={reduce ? undefined : { y }} className="will-change-transform">
+      <motion.div
+        style={reduce ? undefined : { y }}
+        className="h-full w-full will-change-transform"
+      >
         {children}
       </motion.div>
     </div>

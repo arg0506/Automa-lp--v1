@@ -44,15 +44,14 @@ export default function Vision() {
                 tone="dark"
                 className="group h-full rounded-[16px] border border-white/[0.06] bg-[#282F31] transition-colors duration-300 hover:border-white/[0.14] dark:bg-[#22292B]"
               >
-                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#282F31] dark:bg-[#22292B]">
+                <div className="relative aspect-[16/9] w-full shrink-0 overflow-hidden bg-[#282F31] dark:bg-[#22292B]">
                   <ParallaxShift offset={14} className="h-full w-full">
-                    <div className="relative h-[116%] w-full -top-[8%]">
+                    <div className="relative -top-[8%] h-[116%] w-full">
                       <Image
                         src={card.image}
                         alt={card.alt}
                         fill
-                        loading="lazy"
-                        decoding="async"
+                        loading="eager"
                         unoptimized
                         sizes="(max-width: 768px) 100vw, 580px"
                         className="object-cover transition-all duration-700 ease-out group-hover:scale-[1.04] group-hover:brightness-[1.08] [mask-image:radial-gradient(ellipse_90%_86%_at_50%_50%,black_62%,transparent_100%)]"

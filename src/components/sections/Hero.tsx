@@ -423,7 +423,7 @@ export default function Hero() {
             height={756}
             loading="eager"
             fetchPriority="high"
-            decoding="async"
+            decoding="sync"
             unoptimized
             sizes="100vw"
             className="block h-[230px] w-full object-cover object-[50%_58%] dark:hidden sm:h-[290px] md:h-[340px] lg:h-[360px]"
@@ -433,8 +433,8 @@ export default function Hero() {
             alt=""
             width={1344}
             height={756}
-            loading="lazy"
-            decoding="async"
+            loading="eager"
+            decoding="sync"
             unoptimized
             sizes="100vw"
             className="hidden h-[230px] w-full object-cover object-[50%_58%] dark:block sm:h-[290px] md:h-[340px] lg:h-[360px]"

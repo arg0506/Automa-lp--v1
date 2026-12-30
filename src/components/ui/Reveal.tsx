@@ -26,7 +26,7 @@ export function Reveal({
       className={cn(className)}
       initial={reduce ? { opacity: 1, y: 0 } : { opacity: 0, y: yOffset }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-10%" }}
+      viewport={{ once: true, amount: "some" }}
       transition={{
         duration,
         delay,
