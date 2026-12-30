@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { usePathname } from "next/navigation";
@@ -9,99 +9,148 @@ import { site, href, homeLink, newTabProps } from "@/content/site";
 
 export default function Nav() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState("");
   const [scrolled, setScrolled] = useState(false);
+  const [onDark, setOnDark] = useState(false);
+  const [activeHash, setActiveHash] = useState("");
   const pathname = usePathname();
   const onHome = pathname === "/";
   const primaryHref = homeLink(href("primaryCta") || "#vision", onHome);
+  const githubHref = href("github");
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 20);
+    const sectionIds = site.nav
+      .filter((item) => item.href.startsWith("#"))
+      .map((item) => item.href.slice(1));
 
-      // Scroll-spy active section detection
-      const sections = ["vision", "how-it-works", "use-cases", "built-on-near"];
-      const scrollPosition = window.scrollY + 140;
+    const update = () => {
+      const y = window.scrollY;
+      setScrolled(y > 16);
 
-      for (const sectionId of sections) {
-        const el = document.getElementById(sectionId);
-        if (el) {
-          const top = el.offsetTop;
-          const height = el.offsetHeight;
-          if (scrollPosition >= top && scrollPosition < top + height) {
-            setActiveSection(`#${sectionId}`);
-            return;
-          }
+      if (!onHome) {
+        setOnDark(false);
+        setActiveHash("");
+        return;
+      }
+
+      // Match the nav tone to whichever band currently sits behind it.
+      const navMid = 36;
+      const darkBands = document.querySelectorAll<HTMLElement>("[data-band='dark']");
+      let insideDark = false;
+      darkBands.forEach((el) => {
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= navMid && rect.bottom > navMid) {
+          insideDark = true;
         }
-      }
-      if (window.scrollY < 300) {
-        setActiveSection("");
-      }
+      });
+      setOnDark(insideDark);
+
+      // Highlight the section link currently occupying the upper viewport.
+      let current = "";
+      const marker = window.innerHeight * 0.28;
+      sectionIds.forEach((id) => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= marker && rect.bottom > 100) {
+          current = `#${id}`;
+        }
+      });
+      setActiveHash(current);
     };
 
-    window.addEventListener("scroll", handleScroll, { passive: true });
-    handleScroll();
-    return () => window.removeEventListener("scroll", handleScroll);
-  }, []);
+    const handleResize = () => {
+      if (window.innerWidth >= 768) {
+        setMenuOpen(false);
+      }
+      update();
+    };
+
+    window.addEventListener("scroll", update, { passive: true });
+    window.addEventListener("resize", handleResize, { passive: true });
+    update();
+    return () => {
+      window.removeEventListener("scroll", update);
+      window.removeEventListener("resize", handleResize);
+    };
+  }, [onHome]);
+
+  useEffect(() => {
+    if (!menuOpen) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setMenuOpen(false);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [menuOpen]);
+
+  const headerTone = menuOpen
+    ? onDark
+      ? "bg-[#22292A] border-white/[0.08] text-[#F0F0EF]"
+      : "bg-[#F0F0EF] border-black/[0.06] text-[#1F2627]"
+    : !scrolled
+      ? "bg-transparent border-transparent text-[#1F2627]"
+      : onDark
+        ? "bg-[#22292A]/88 backdrop-blur-md border-white/[0.08] text-[#F0F0EF]"
+        : "bg-[#F0F0EF]/90 backdrop-blur-md border-black/[0.06] text-[#1F2627]";
+
+  const linkTone = onDark
+    ? "text-[#C2CACB] hover:text-white"
+    : "text-[#4D5556] hover:text-[#1F2627]";
+
+  const activeLinkTone = onDark ? "text-white" : "text-[#1F2627]";
+
+  const ctaTone = onDark
+    ? "bg-[#F0F0EF] text-[#1F2627] hover:bg-white"
+    : "bg-[#22292A] text-[#F0F0EF] hover:bg-[#191F20]";
 
   return (
-    <header className="fixed top-0 left-0 right-0 z-50 px-4 sm:px-6 pt-3 pb-3 transition-colors duration-300">
-      {/* Framed Navigation Container with Technical Corner Ticks */}
+    <header
+      className={`fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ${headerTone}`}
+    >
       <nav
         aria-label="Primary"
-        className={`tick-box mx-auto flex h-14 max-w-[1180px] items-center justify-between px-6 border transition-all duration-300 ${
-          scrolled
-            ? "border-[rgba(255,255,255,0.12)] bg-[#07070A]/85 backdrop-blur-md shadow-[0_8px_32px_rgba(0,0,0,0.6)]"
-            : "border-[rgba(255,255,255,0.08)] bg-[#0E0E13]/60 backdrop-blur-sm"
-        }`}
+        className="mx-auto flex h-[68px] max-w-[1280px] items-center justify-between px-6 md:px-10"
       >
-        {/* Corner registration tick marks */}
-        <span className="tick-tl" />
-        <span className="tick-tr" />
-        <span className="tick-bl" />
-        <span className="tick-br" />
-
-        {/* Brand Logo & Wordmark */}
         <Link
           href="/"
-          className="flex items-center gap-2.5 text-white font-semibold text-sm tracking-tight"
+          className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em]"
         >
-          <div className="relative h-6 w-6 shrink-0 overflow-hidden rounded-xs">
-            <Image
-              src="/Automalogo.png"
-              alt="Automa Logo"
-              width={24}
-              height={24}
-              priority
-              className="h-full w-full object-contain"
-            />
-          </div>
-          <span className="font-sans font-semibold tracking-[0.14em] text-xs uppercase text-white">
-            {site.name}
-          </span>
+          <Image
+            src="/Automalogo.png"
+            alt="Automa logo"
+            width={22}
+            height={22}
+            priority
+            className={`h-[22px] w-[22px] shrink-0 object-contain transition-[filter] duration-300 ${
+              onDark
+                ? "invert brightness-110 contrast-125 mix-blend-screen"
+                : "brightness-105 contrast-125 mix-blend-multiply"
+            }`}
+          />
+          <span>{site.name}</span>
         </Link>
 
-        {/* Desktop links with active scroll-spy highlight */}
-        <ul className="hidden md:flex items-center gap-8 list-none m-0 p-0">
+        <ul className="hidden list-none items-center gap-8 p-0 md:flex">
           {site.nav.map((link) => {
-            const isActive =
-              link.href === "/docs"
-                ? pathname.startsWith("/docs")
-                : onHome && activeSection === link.href;
+            const isActive = onHome && link.href.startsWith("#") && activeHash === link.href;
             return (
               <li key={link.label}>
                 <a
                   href={homeLink(link.href, onHome)}
+                  aria-current={isActive ? "location" : undefined}
                   {...(link.newTab ? newTabProps : {})}
-                  className={`text-xs font-medium transition-colors duration-150 relative py-1 ${
-                    isActive
-                      ? "text-white font-semibold"
-                      : "text-[#9A9AA5] hover:text-white"
+                  className={`relative py-1 text-[13px] font-medium tracking-[-0.01em] transition-colors duration-150 ${
+                    isActive ? activeLinkTone : linkTone
                   }`}
                 >
                   {link.label}
                   {isActive && (
-                    <span className="absolute bottom-0 left-0 right-0 h-px bg-white" />
+                    <span
+                      aria-hidden="true"
+                      className={`absolute inset-x-0 -bottom-0.5 h-[1.5px] rounded-full transition-colors duration-300 ${
+                        onDark ? "bg-[#E5B7D5]" : "bg-[#1F2627]"
+                      }`}
+                    />
                   )}
                 </a>
               </li>
@@ -109,51 +158,88 @@ export default function Nav() {
           })}
         </ul>
 
-        {/* Right CTA button */}
-        <div className="hidden md:flex items-center">
+        <div className="hidden items-center gap-5 md:flex">
+          {githubHref && (
+            <a
+              href={githubHref}
+              {...newTabProps}
+              className={`text-[13px] font-medium transition-colors duration-150 ${linkTone}`}
+            >
+              GitHub
+            </a>
+          )}
           <a
             href={primaryHref}
-            className="rounded bg-white px-3.5 py-1.5 text-xs font-medium text-black hover:bg-neutral-200 transition-all duration-150 shadow-[0_1px_8px_rgba(255,255,255,0.15)]"
+            className={`rounded-[7px] px-4 py-1.5 text-[13px] font-medium transition-all duration-150 active:scale-[0.98] ${ctaTone}`}
           >
             {site.hero.primaryCta}
           </a>
         </div>
 
-        {/* Mobile toggle */}
         <button
-          className="md:hidden flex h-8 w-8 items-center justify-center text-white"
-          onClick={() => setMenuOpen((o) => !o)}
+          type="button"
+          className="flex h-9 w-9 items-center justify-center rounded-md md:hidden"
+          onClick={() => setMenuOpen((open) => !open)}
           aria-expanded={menuOpen}
           aria-label="Toggle menu"
         >
-          {menuOpen ? <X className="w-4 h-4" /> : <Menu className="w-4 h-4" />}
+          {menuOpen ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
         </button>
       </nav>
 
-      {/* Mobile Drawer */}
       {menuOpen && (
-        <div className="fixed inset-x-4 top-20 z-40 flex flex-col bg-[#0E0E13] border border-[rgba(255,255,255,0.12)] p-6 shadow-2xl md:hidden rounded-sm">
-          <ul className="flex flex-col gap-4 list-none m-0 p-0 mb-6">
-            {site.nav.map((link) => (
-              <li key={link.label}>
+        <div
+          className={`border-t px-6 py-5 md:hidden ${
+            onDark
+              ? "border-white/[0.08] bg-[#22292A] text-[#F0F0EF]"
+              : "border-black/[0.06] bg-[#F0F0EF] text-[#1F2627]"
+          }`}
+        >
+          <ul className="m-0 mb-5 flex list-none flex-col gap-4 p-0">
+            {site.nav.map((link) => {
+              const isActive = onHome && link.href.startsWith("#") && activeHash === link.href;
+              return (
+                <li key={link.label}>
+                  <a
+                    href={homeLink(link.href, onHome)}
+                    aria-current={isActive ? "location" : undefined}
+                    {...(link.newTab ? newTabProps : {})}
+                    onClick={() => setMenuOpen(false)}
+                    className={`text-[15px] font-medium ${
+                      isActive
+                        ? onDark
+                          ? "text-[#E5B7D5]"
+                          : "text-[#1F2627]"
+                        : ""
+                    }`}
+                  >
+                    {link.label}
+                  </a>
+                </li>
+              );
+            })}
+            {githubHref && (
+              <li>
                 <a
-                  href={homeLink(link.href, onHome)}
-                  {...(link.newTab ? newTabProps : {})}
+                  href={githubHref}
+                  {...newTabProps}
                   onClick={() => setMenuOpen(false)}
-                  className="text-sm font-medium text-white hover:text-neutral-300"
+                  className="text-[15px] font-medium opacity-80"
                 >
-                  {link.label}
+                  GitHub
                 </a>
               </li>
-            ))}
+            )}
           </ul>
-          <a
-            href={primaryHref}
-            onClick={() => setMenuOpen(false)}
-            className="flex items-center justify-center rounded bg-white text-black py-2.5 text-xs font-medium"
-          >
-            {site.hero.primaryCta}
-          </a>
+          <div className="flex items-center gap-3">
+            <a
+              href={primaryHref}
+              onClick={() => setMenuOpen(false)}
+              className={`inline-flex flex-1 items-center justify-center rounded-[7px] px-4 py-2.5 text-[13px] font-medium ${ctaTone}`}
+            >
+              {site.hero.primaryCta}
+            </a>
+          </div>
         </div>
       )}
     </header>
