@@ -1,0 +1,41 @@
+# Automa
+
+> Programmable, policy-controlled financial infrastructure for autonomous AI agents on NEAR Protocol.
+
+Automa helps autonomous AI agents participate in safe, observable, on-chain economic activity without handing over unrestricted wallet keys. Owners define spending limits, recipient allowlists, and approval rules before any payment settles on NEAR Protocol.
+
+## Project Status
+
+Automa is an early-stage project concept and architecture design being built openly in public. Features described as **Planned** or **In development** in the documentation should not be interpreted as already deployed or audited production software.
+
+## Core Flow (3 Steps)
+
+1. **Connect** — Integrate agent-powered apps using lightweight SDK hooks and scoped cryptographic keys.
+2. **Enable** — Attach budgets, recipient allowlists, and approval logic before a single unit of value moves.
+3. **Transact** — Execute verifiable payments on NEAR Protocol with fast finality, low overhead, and clear status states.
+
+## Key Principles
+
+- **Bounded autonomy** — Explicit permissions and scoped budgets replace unlimited wallet keys.
+- **Observable activity** — Every request, policy check, and settlement leaves a clear audit trail.
+- **Instant revocation** — Owners can pause an agent or adjust spending rules at any moment.
+
+## Why NEAR Protocol
+
+- **Sub-second finality** — Fast consensus lets machine-to-machine payments resolve inside active agent workflows.
+- **Account abstraction** — Named accounts and scoped access keys enable least-privilege authority per agent.
+- **Predictable micro-fees** — Sub-cent costs keep high-frequency API calls and fractional transfers viable.
+
+## Use Cases
+
+- **AI Services** — Agents purchase inference, compute bursts, and specialized knowledge APIs within strict budgets.
+- **Agent-to-Agent Commerce** — Independent agents sub-contract tasks, verify outputs, and settle micro-payments peer to peer.
+- **Autonomous Applications** — Software products coordinate recurring disbursements and fulfill user-approved goals automatically.
+
+## Key Links
+
+- [Home](https://automa.xyz/) — Overview, interactive policy prompt, payment flow, use cases, and NEAR foundation.
+- [Documentation](https://automa.xyz/docs) — Complete product, architecture, wallet, policy, payment lifecycle, security model, and FAQ reference.
+- [Security Model](https://automa.xyz/docs#security-model) — Threats, safeguards, and trust boundaries.
+- [Payments & Lifecycle](https://automa.xyz/docs#payments-and-transaction-lifecycle) — Full payment state machine from request to confirmation.
+- [Full LLM Context](https://automa.xyz/llms-full.txt) — Extended markdown reference of Automa documentation.
