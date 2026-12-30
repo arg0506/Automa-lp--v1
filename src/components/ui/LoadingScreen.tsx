@@ -25,8 +25,8 @@ const PALETTE = [
   "94, 136, 140",  // deep slate teal
 ];
 
-const TOTAL_DURATION_MS = 1750;
-const EXIT_DURATION_MS = 650;
+const TOTAL_DURATION_MS = 1150;
+const EXIT_DURATION_MS = 480;
 
 function subscribeReducedMotion(callback: () => void) {
   const mq = window.matchMedia("(prefers-reduced-motion: reduce)");

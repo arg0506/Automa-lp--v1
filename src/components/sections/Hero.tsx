@@ -417,20 +417,25 @@ export default function Hero() {
           className="will-change-transform"
         >
           <Image
-            src="/particle-horizon.jpg"
+            src="/particle-horizon.webp"
             alt=""
             width={1344}
             height={756}
-            priority
+            loading="eager"
+            fetchPriority="high"
+            decoding="async"
+            unoptimized
             sizes="100vw"
             className="block h-[230px] w-full object-cover object-[50%_58%] dark:hidden sm:h-[290px] md:h-[340px] lg:h-[360px]"
           />
           <Image
-            src="/particle-horizon-dark.png"
+            src="/particle-horizon-dark.webp"
             alt=""
             width={1344}
             height={756}
-            priority
+            loading="lazy"
+            decoding="async"
+            unoptimized
             sizes="100vw"
             className="hidden h-[230px] w-full object-cover object-[50%_58%] dark:block sm:h-[290px] md:h-[340px] lg:h-[360px]"
           />

@@ -116,10 +116,13 @@ export default function Footer() {
           className="will-change-transform"
         >
           <Image
-            src="/footer-skyline.jpg"
+            src="/footer-skyline.webp"
             alt=""
             width={1344}
             height={756}
+            loading="lazy"
+            decoding="async"
+            unoptimized
             sizes="100vw"
             className="block h-[280px] w-full object-cover object-bottom brightness-[1.065] contrast-[1.06] mix-blend-multiply dark:invert dark:brightness-[0.82] dark:contrast-[1.15] dark:mix-blend-screen dark:opacity-55 sm:h-[380px] md:h-[460px] lg:h-[520px]"
           />

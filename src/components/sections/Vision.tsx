@@ -51,6 +51,9 @@ export default function Vision() {
                         src={card.image}
                         alt={card.alt}
                         fill
+                        loading="lazy"
+                        decoding="async"
+                        unoptimized
                         sizes="(max-width: 768px) 100vw, 580px"
                         className="object-cover transition-all duration-700 ease-out group-hover:scale-[1.04] group-hover:brightness-[1.08] [mask-image:radial-gradient(ellipse_90%_86%_at_50%_50%,black_62%,transparent_100%)]"
                       />

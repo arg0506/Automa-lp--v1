@@ -30,6 +30,8 @@ export default function AutomaLogo({
         width={size}
         height={size}
         priority={priority}
+        unoptimized
+        decoding="async"
         className={shared}
         style={{ width: size, height: size }}
       />
@@ -44,6 +46,8 @@ export default function AutomaLogo({
         width={size}
         height={size}
         priority={priority}
+        unoptimized
+        decoding="async"
         className={shared}
         style={{ width: size, height: size }}
       />
@@ -58,6 +62,8 @@ export default function AutomaLogo({
         width={size}
         height={size}
         priority={priority}
+        unoptimized
+        decoding="async"
         className={cn(shared, "block dark:hidden")}
         style={{ width: size, height: size }}
       />
@@ -66,7 +72,8 @@ export default function AutomaLogo({
         alt={alt}
         width={size}
         height={size}
-        priority={priority}
+        unoptimized
+        decoding="async"
         className={cn(shared, "hidden dark:block")}
         style={{ width: size, height: size }}
       />
