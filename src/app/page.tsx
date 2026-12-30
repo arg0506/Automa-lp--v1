@@ -1,4 +1,5 @@
 import Nav from "@/components/layout/Nav";
+import LoadingScreen from "@/components/ui/LoadingScreen";
 import Hero from "@/components/sections/Hero";
 import Vision from "@/components/sections/Vision";
 import HowItWorks from "@/components/sections/HowItWorks";
@@ -10,6 +11,7 @@ import Footer from "@/components/layout/Footer";
 export default function Page() {
   return (
     <>
+      <LoadingScreen />
       <Nav />
       <main id="main">
         <Hero />

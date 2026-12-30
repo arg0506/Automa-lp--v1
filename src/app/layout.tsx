@@ -57,7 +57,7 @@ export default function RootLayout({
           Skip to content
         </a>
         <noscript>
-          <style>{"[data-reveal]{opacity:1!important;transform:none!important}"}</style>
+          <style>{"[data-reveal]{opacity:1!important;transform:none!important}.automa-loader{display:none!important}"}</style>
         </noscript>
         {children}
       </body>
