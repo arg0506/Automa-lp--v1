@@ -30,15 +30,32 @@ import {
 import DocBlock, { StatusPill } from "@/components/docs/DocBlock";
 import DocsSidebar from "@/components/docs/DocsSidebar";
 import { ScrollProgressBar } from "@/components/ui/MotionPrimitives";
+import { DocsStructuredData } from "@/components/seo/StructuredData";
 import AutomaLogo from "@/components/ui/AutomaLogo";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { docs, docGroups, type DocSection } from "@/content/docs";
 import { site } from "@/content/site";
 
 export const metadata: Metadata = {
-  title: `${docs.title} — ${site.name}`,
+  title: docs.title,
   description:
     "Automa documentation: the problem, the policy-controlled approach, wallets, payments, architecture, security, and roadmap for programmable financial infrastructure for AI agents on NEAR Protocol.",
+  alternates: {
+    canonical: "/docs",
+  },
+  openGraph: {
+    title: `${docs.title} — ${site.name}`,
+    description:
+      "Product and technical architecture documentation for programmable, policy-controlled AI agent payments on NEAR Protocol.",
+    url: "https://automa.xyz/docs",
+    type: "article",
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: `${docs.title} — ${site.name}`,
+    description:
+      "Product and technical architecture documentation for programmable, policy-controlled AI agent payments on NEAR Protocol.",
+  },
 };
 
 const sectionIcons: Record<string, LucideIcon> = {
@@ -174,6 +191,7 @@ function DocsTopBar() {
 export default function DocsPage() {
   return (
     <div className="min-h-screen bg-[#F0F0EF] text-[#1D2425] dark:bg-[#171C1D] dark:text-[#F0F0EF]">
+      <DocsStructuredData />
       <ScrollProgressBar />
       <a
         href="#docs-main"
@@ -301,10 +319,13 @@ export default function DocsPage() {
           className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-[#F0F0EF] to-transparent dark:from-[#171C1D]"
         />
         <Image
-          src="/footer-skyline.jpg"
+          src="/footer-skyline.webp"
           alt=""
           width={1344}
           height={756}
+          loading="lazy"
+          decoding="async"
+          unoptimized
           sizes="100vw"
           className="block h-[220px] w-full object-cover object-bottom brightness-[1.065] contrast-[1.06] mix-blend-multiply dark:invert dark:brightness-[0.82] dark:contrast-[1.15] dark:mix-blend-screen dark:opacity-55 sm:h-[300px] md:h-[360px]"
         />
