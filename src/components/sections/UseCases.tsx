@@ -1,89 +1,45 @@
-"use client";
-
 import { site } from "@/content/site";
-import { Cpu, Repeat, Boxes } from "lucide-react";
 import { Reveal } from "@/components/ui/Reveal";
 
 export default function UseCases() {
-  const { useCases } = site;
-
-  const icons = [
-    <Cpu key="cpu" className="w-4 h-4 text-white" />,
-    <Repeat key="repeat" className="w-4 h-4 text-white" />,
-    <Boxes key="boxes" className="w-4 h-4 text-white" />,
-  ];
-
   return (
-    <section id="use-cases" className="py-16 sm:py-24 px-4 sm:px-6">
-      <div className="mx-auto max-w-[1180px]">
-        {/* Section Header */}
+    <section
+      id="use-cases"
+      className="border-t border-black/[0.06] bg-[#F0F0EF] px-6 py-24 text-[#1F2627] md:px-10 md:py-32"
+    >
+      <div className="mx-auto max-w-[1200px]">
         <Reveal>
-          <div className="text-center max-w-xl mx-auto mb-14 sm:mb-16">
-            <div className="inline-block rounded border border-[rgba(255,255,255,0.12)] bg-[#121218] px-2.5 py-1 text-[11px] font-mono font-medium text-[#9A9AA5] tracking-wider uppercase mb-4 shadow-sm">
-              {useCases.badge}
-            </div>
-            <h2 className="text-[clamp(2rem,4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.02em] text-white mb-3">
-              <span className="block font-sans">{useCases.headlineSans}</span>
-              <span className="block font-serif italic font-normal text-[#E4E4E7]">
-                {useCases.headlineSerif}
-              </span>
+          <div className="grid gap-8 border-b border-black/[0.08] pb-12 md:grid-cols-[1.2fr_0.8fr] md:items-end md:pb-16">
+            <h2 className="font-serif text-[clamp(2.4rem,4.7vw,3.65rem)] font-normal leading-[1.06] tracking-[-0.024em] text-[#1F2627]">
+              {site.useCases.headlineLine1}
+              <br />
+              {site.useCases.headlineLine2}
             </h2>
-            <p className="text-xs sm:text-sm text-[#9A9AA5]">
-              {useCases.caption}
+            <p className="max-w-[360px] text-[15px] leading-[1.6] text-[#4E5657] md:ml-auto md:pb-1.5">
+              {site.useCases.body}
             </p>
           </div>
         </Reveal>
 
-        {/* 3 Use Case Cards with Staggered Scroll Entrance */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {useCases.items.map((item, index) => (
-            <Reveal key={item.number} delay={index * 0.12}>
-              <div
-                onMouseMove={(e) => {
-                const r = e.currentTarget.getBoundingClientRect();
-                e.currentTarget.style.setProperty("--mx", `${e.clientX - r.left}px`);
-                e.currentTarget.style.setProperty("--my", `${e.clientY - r.top}px`);
-              }}
-                className="group tick-box border border-[rgba(255,255,255,0.08)] bg-[#0E0E13] p-8 sm:p-10 shadow-[0_4px_30px_rgba(0,0,0,0.4)] flex flex-col justify-between h-full hover:-translate-y-0.5 hover:border-[rgba(255,255,255,0.25)] hover:bg-[#121218] transition-all duration-200"
-              >
-                {/* Cursor-following glow, invisible until hover */}
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute inset-0 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                  style={{ background: "radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), rgba(139,92,246,0.16), transparent 70%)" }}
-                />
-                <span className="tick-tl" />
-                <span className="tick-tr" />
-                <span className="tick-bl" />
-                <span className="tick-br" />
-
-                <div>
-                  <div className="flex items-center justify-between mb-8">
-                    <div className="h-9 w-9 rounded border border-[rgba(255,255,255,0.12)] bg-[#15151E] flex items-center justify-center">
-                      {icons[index]}
-                    </div>
-                    <span className="font-mono text-xs font-semibold text-[#71717A]">
-                      {item.number}
+        <div className="mt-12 grid gap-5 md:mt-14 md:grid-cols-3">
+          {site.useCases.items.map((item, idx) => (
+            <Reveal key={item.number} delay={idx * 0.08}>
+              <article className="flex h-full flex-col justify-between gap-8 rounded-[16px] border border-black/[0.07] bg-white/75 p-7 transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.13] hover:bg-white hover:shadow-[0_18px_38px_-24px_rgba(29,36,37,0.22)] sm:p-8">
+                <div className="flex flex-col gap-4">
+                  <div className="flex items-center justify-between text-[12px] text-[#6E7778]">
+                    <span className="font-medium tabular-nums">{item.number}</span>
+                    <span className="rounded-full border border-black/[0.08] bg-[#F4F4F2] px-2.5 py-0.5 text-[11px] font-medium text-[#4E5657]">
+                      {item.tag}
                     </span>
                   </div>
-
-                  <div className="inline-block px-2 py-0.5 rounded text-[10px] font-mono font-medium bg-[#161622] text-[#A1A1AA] border border-[rgba(255,255,255,0.06)] mb-3">
-                    {item.tag}
-                  </div>
-
-                  <h3 className="text-base font-semibold text-white mb-2 tracking-tight">
+                  <h3 className="font-serif text-[26px] font-normal leading-[1.18] tracking-[-0.015em] text-[#1F2627]">
                     {item.title}
                   </h3>
-                  <p className="text-xs sm:text-sm text-[#9A9AA5] leading-[1.6]">
+                  <p className="text-[14.5px] leading-[1.65] text-[#4E5657]">
                     {item.description}
                   </p>
                 </div>
-
-                <div className="pt-6 mt-8 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between text-[11px] font-mono text-[#71717A]">
-                  <span>AGENT CAPABILITY</span>
-                  <span>VERIFIABLE</span>
-                </div>
-              </div>
+              </article>
             </Reveal>
           ))}
         </div>

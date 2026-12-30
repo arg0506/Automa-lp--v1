@@ -1,62 +1,81 @@
-"use client";
-
+import Image from "next/image";
 import { site } from "@/content/site";
 import { Reveal } from "@/components/ui/Reveal";
 
 export default function Vision() {
-  const { vision } = site;
-
   return (
-    <section id="vision" className="py-16 sm:py-24 px-4 sm:px-6">
-      <div className="mx-auto max-w-[1180px]">
-        {/* Section Header */}
+    <section
+      id="vision"
+      data-band="dark"
+      className="dark-band bg-[#22292A] px-6 pt-12 pb-24 text-[#F0F0EF] sm:pt-16 sm:pb-28 md:px-10 md:pt-20 md:pb-32"
+    >
+      <div className="mx-auto max-w-[1200px]">
         <Reveal>
-          <div className="text-center max-w-2xl mx-auto mb-14 sm:mb-16">
-            <div className="inline-block rounded border border-[rgba(255,255,255,0.12)] bg-[#121218] px-2.5 py-1 text-[11px] font-mono font-medium text-[#9A9AA5] tracking-wider uppercase mb-4 shadow-sm">
-              {vision.badge}
-            </div>
-            <h2 className="text-[clamp(2rem,4vw,2.75rem)] font-medium leading-[1.12] tracking-[-0.02em] text-white mb-6">
-              <span className="block font-sans">{vision.headlineSans}</span>
-              <span className="block font-serif italic font-normal text-[#E4E4E7]">
-                {vision.headlineSerif}
-              </span>
+          <div className="grid gap-8 border-b border-white/[0.09] pb-12 md:grid-cols-[1.2fr_0.8fr] md:items-end md:pb-16">
+            <h2 className="font-serif text-[clamp(2.4rem,4.7vw,3.65rem)] font-normal leading-[1.06] tracking-[-0.024em] text-[#F0F0EF]">
+              {site.vision.headlineLine1}
+              <br />
+              {site.vision.headlineLine2}
             </h2>
-            <p className="text-sm sm:text-base text-[#9A9AA5] leading-[1.65]">
-              {vision.body}
+            <p className="max-w-[360px] text-[15px] leading-[1.6] text-[#B8C0C1] md:ml-auto md:pb-1.5">
+              {site.vision.body}
             </p>
           </div>
         </Reveal>
 
-        {/* 3 Architectural Pillar Cards with Staggered Scroll Entrance */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-          {vision.pillars.map((pillar, i) => (
-            <Reveal key={pillar.index} delay={i * 0.12} duration={0.6}>
-              <div className="tick-box border border-[rgba(255,255,255,0.08)] bg-[#0E0E13] p-8 sm:p-10 shadow-[0_4px_20px_rgba(0,0,0,0.4)] flex flex-col justify-between h-full hover:border-[rgba(255,255,255,0.2)] hover:bg-[#121218] transition-all duration-200">
-                <span className="tick-tl" />
-                <span className="tick-tr" />
-                <span className="tick-bl" />
-                <span className="tick-br" />
-
-                <div>
-                  <span className="inline-block font-mono text-xs font-semibold text-[#71717A] mb-4">
-                    {pillar.index}
+        <div className="mt-12 grid gap-6 md:mt-14 md:grid-cols-2">
+          {site.vision.cards.map((card, idx) => (
+            <Reveal key={card.index} delay={idx * 0.08}>
+              <article className="group flex h-full flex-col overflow-hidden rounded-[16px] border border-white/[0.06] bg-[#282F31] transition-colors duration-300 hover:border-white/[0.12]">
+                <div className="relative aspect-[16/9] w-full overflow-hidden bg-[#282F31]">
+                  <Image
+                    src={card.image}
+                    alt={card.alt}
+                    fill
+                    sizes="(max-width: 768px) 100vw, 580px"
+                    className="object-cover transition-all duration-700 ease-out group-hover:scale-[1.03] group-hover:brightness-[1.06] [mask-image:radial-gradient(ellipse_90%_86%_at_50%_50%,black_62%,transparent_100%)]"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-gradient-to-t from-[#282F31] to-transparent"
+                  />
+                </div>
+                <div className="flex flex-1 flex-col gap-3 p-7 sm:p-8">
+                  <span className="text-[12px] font-medium tabular-nums tracking-[0.04em] text-[#8E989A]">
+                    {card.index}
                   </span>
-                  <h3 className="text-base font-semibold text-white mb-3 tracking-tight">
-                    {pillar.title}
+                  <h3 className="font-serif text-[26px] font-normal leading-[1.18] tracking-[-0.015em] text-[#F0F0EF]">
+                    {card.title}
                   </h3>
-                  <p className="text-xs sm:text-sm text-[#9A9AA5] leading-[1.6]">
-                    {pillar.body}
+                  <p className="max-w-[440px] text-[14.5px] leading-[1.65] text-[#B4BCBE]">
+                    {card.body}
                   </p>
                 </div>
-
-                <div className="pt-6 mt-6 border-t border-[rgba(255,255,255,0.06)] flex items-center justify-between text-[11px] font-mono text-[#71717A]">
-                  <span>AUTOMA INFRASTRUCTURE</span>
-                  <span className="h-1.5 w-1.5 rounded-full bg-neutral-600" />
-                </div>
-              </div>
+              </article>
             </Reveal>
           ))}
         </div>
+
+        <Reveal delay={0.1}>
+          <div className="mt-14 grid gap-8 border-t border-white/[0.09] pt-10 md:mt-16 md:grid-cols-3 md:gap-0">
+            {site.vision.pillars.map((pillar) => (
+              <div
+                key={pillar.index}
+                className="flex flex-col gap-2.5 md:border-l md:border-white/[0.08] md:px-8 md:first:border-l-0 md:first:pl-0 md:last:pr-0"
+              >
+                <span className="text-[12px] font-medium tabular-nums text-[#8E989A]">
+                  {pillar.index}
+                </span>
+                <h3 className="text-[15px] font-medium tracking-[-0.01em] text-[#F0F0EF]">
+                  {pillar.title}
+                </h3>
+                <p className="text-[14px] leading-[1.6] text-[#AEB6B8]">
+                  {pillar.body}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Reveal>
       </div>
     </section>
   );
