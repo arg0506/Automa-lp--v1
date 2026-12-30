@@ -39,7 +39,7 @@ export default function DocsSidebar({ groups }: { groups: Group[] }) {
         <span className="sr-only">Search sections</span>
         <Search
           aria-hidden="true"
-          className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#788081]"
+          className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[#788081] dark:text-[#8E989A]"
         />
         <input
           type="search"
@@ -51,13 +51,13 @@ export default function DocsSidebar({ groups }: { groups: Group[] }) {
             }
           }}
           placeholder="Search sections"
-          className="w-full rounded-[10px] border border-black/[0.08] bg-white/80 py-2 pl-9 pr-3 text-[13px] text-[#1D2425] placeholder:text-[#788081] transition-colors focus:border-[#22292A]/40 focus:bg-white focus:outline-none"
+          className="w-full rounded-[10px] border border-black/[0.08] bg-white/80 py-2 pl-9 pr-3 text-[13px] text-[#1D2425] placeholder:text-[#788081] transition-colors focus:border-[#22292A]/40 focus:bg-white focus:outline-none dark:border-white/[0.1] dark:bg-[#21282A] dark:text-[#F0F0EF] dark:placeholder:text-[#8E989A] dark:focus:border-white/[0.28] dark:focus:bg-[#262E30]"
         />
       </label>
 
       {filtered.map((g) => (
         <div key={g.group}>
-          <p className="mb-2 px-3 text-[11px] font-medium uppercase tracking-[0.12em] text-[#7D8586]">
+          <p className="mb-2 px-3 text-[11px] font-medium uppercase tracking-[0.12em] text-[#7D8586] dark:text-[#8E989A]">
             {g.group}
           </p>
           <ul className="m-0 flex list-none flex-col gap-0.5 p-0">
@@ -70,19 +70,19 @@ export default function DocsSidebar({ groups }: { groups: Group[] }) {
                     aria-current={isActive ? "location" : undefined}
                     className={`relative flex items-baseline gap-3 rounded-md px-3 py-1.5 text-[13px] transition-colors ${
                       isActive
-                        ? "bg-black/[0.05] font-medium text-[#1D2425]"
-                        : "text-[#555E60] hover:bg-black/[0.03] hover:text-[#1D2425]"
+                        ? "bg-black/[0.05] font-medium text-[#1D2425] dark:bg-white/[0.08] dark:text-white"
+                        : "text-[#555E60] hover:bg-black/[0.03] hover:text-[#1D2425] dark:text-[#AAB3B4] dark:hover:bg-white/[0.04] dark:hover:text-white"
                     }`}
                   >
                     {isActive && (
                       <span
                         aria-hidden="true"
-                        className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-[#22292A]"
+                        className="absolute inset-y-1.5 left-0 w-[2px] rounded-full bg-[#22292A] dark:bg-[#E5B7D5]"
                       />
                     )}
                     <span
                       className={`text-[11px] tabular-nums ${
-                        isActive ? "text-[#1D2425]" : "text-[#8A9293]"
+                        isActive ? "text-[#1D2425] dark:text-[#E5B7D5]" : "text-[#8A9293] dark:text-[#7E898B]"
                       }`}
                     >
                       {item.number}
@@ -97,7 +97,7 @@ export default function DocsSidebar({ groups }: { groups: Group[] }) {
       ))}
 
       {filtered.length === 0 && (
-        <p className="px-3 text-[13px] text-[#6E7778]">No sections match “{query}”.</p>
+        <p className="px-3 text-[13px] text-[#6E7778] dark:text-[#8E989A]">No sections match “{query}”.</p>
       )}
     </nav>
   );

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import Image from "next/image";
+import AutomaLogo from "@/components/ui/AutomaLogo";
 import { site } from "@/content/site";
 
 type Particle = {
@@ -280,15 +280,8 @@ export default function LoadingScreen() {
           exiting ? "-translate-y-3 opacity-0" : "translate-y-0 opacity-100"
         }`}
       >
-        <div className="mb-5 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/[0.1] bg-white/[0.04] shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_20px_50px_-16px_rgba(0,0,0,0.55)] backdrop-blur-sm">
-          <Image
-            src="/Automalogo.png"
-            alt=""
-            width={34}
-            height={34}
-            priority
-            className="h-[34px] w-[34px] object-contain invert brightness-110 contrast-125 mix-blend-screen"
-          />
+        <div className="mb-5 flex h-[72px] w-[72px] items-center justify-center rounded-2xl border border-white/[0.12] bg-gradient-to-b from-white/[0.07] to-white/[0.02] shadow-[inset_0_1px_0_rgba(255,255,255,0.14),0_22px_54px_-16px_rgba(0,0,0,0.65)] backdrop-blur-sm">
+          <AutomaLogo size={38} variant="light" priority />
         </div>
 
         <p className="font-serif text-[32px] font-normal leading-none tracking-[-0.02em] text-[#F0F0EF]">

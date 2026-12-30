@@ -1,5 +1,7 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where(.dark, .dark *));
+
 @theme {
   --color-paper: #f0f0ef;
   --color-ink: #1f2627;
@@ -14,12 +16,62 @@
   --font-serif: var(--font-serif), "Newsreader", Georgia, serif;
 }
 
+:root {
+  --page-bg: #f0f0ef;
+  --page-ink: #1f2627;
+  --diagram-ink: #1d2425;
+  --diagram-light-ink: #f0f0ef;
+  --diagram-muted: #555e60;
+  --diagram-light-muted: #c2cacb;
+  --diagram-dim: #788081;
+  --diagram-edge: rgba(29, 36, 37, 0.3);
+  --diagram-arrow: rgba(29, 36, 37, 0.62);
+  --diagram-panel: #ffffff;
+  --diagram-panel-dim: #f4f4f2;
+  --diagram-panel-stroke: rgba(29, 36, 37, 0.18);
+  --diagram-panel-dim-stroke: rgba(29, 36, 37, 0.12);
+  --diagram-accent-fill: #22292a;
+  --diagram-accent-stroke: #22292a;
+  --diagram-soft-plum: #9c7b99;
+  --diagram-plum-text: #7b5e78;
+  --diagram-accent-tag: #e5b7d5;
+  --diagram-bar-bg: #e4e4e1;
+  --diagram-row-bg: #f7f7f5;
+  --diagram-onchain-bg: rgba(34, 41, 42, 0.04);
+  --diagram-onchain-stroke: rgba(34, 41, 42, 0.2);
+}
+
+.dark {
+  --page-bg: #171c1d;
+  --page-ink: #f0f0ef;
+  --diagram-ink: #f0f0ef;
+  --diagram-light-ink: #171c1d;
+  --diagram-muted: #b4bcbe;
+  --diagram-light-muted: #4e5657;
+  --diagram-dim: #8e989a;
+  --diagram-edge: rgba(240, 240, 239, 0.28);
+  --diagram-arrow: rgba(240, 240, 239, 0.64);
+  --diagram-panel: #21282a;
+  --diagram-panel-dim: #1b2123;
+  --diagram-panel-stroke: rgba(255, 255, 255, 0.16);
+  --diagram-panel-dim-stroke: rgba(255, 255, 255, 0.1);
+  --diagram-accent-fill: #e8e9e7;
+  --diagram-accent-stroke: #e8e9e7;
+  --diagram-soft-plum: #d4a6cb;
+  --diagram-plum-text: #e5b7d5;
+  --diagram-accent-tag: #7b5e78;
+  --diagram-bar-bg: #2e3739;
+  --diagram-row-bg: #1e2426;
+  --diagram-onchain-bg: rgba(104, 168, 160, 0.08);
+  --diagram-onchain-stroke: rgba(104, 168, 160, 0.34);
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
     scroll-padding-top: 72px;
-    background-color: #f0f0ef;
-    color: #1f2627;
+    background-color: var(--page-bg);
+    color: var(--page-ink);
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -37,14 +89,31 @@
     outline-offset: 2px;
   }
 
+  .dark *:focus-visible,
   .dark-band *:focus-visible {
     outline-color: #d6dddd;
   }
 
+  .dark ::selection,
   .dark-band ::selection {
     background-color: #f0f0ef;
     color: #1f2627;
   }
+}
+
+/* View Transitions radial theme wipe */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+::view-transition-old(root) {
+  z-index: 1;
+}
+
+::view-transition-new(root) {
+  z-index: 9999;
 }
 
 @keyframes rise {
@@ -58,9 +127,62 @@
   }
 }
 
+@keyframes aura-drift {
+  0%,
+  100% {
+    transform: translate3d(-2%, 0%, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(2%, -3%, 0) scale(1.06);
+    opacity: 1;
+  }
+}
+
+@keyframes flow-pulse {
+  0% {
+    transform: translateX(-10%);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(110%);
+    opacity: 0;
+  }
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.78;
+  }
+  50% {
+    transform: scale(1.18);
+    opacity: 1;
+  }
+}
+
 .hero-rise {
   animation: rise 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
   animation-delay: var(--d, 0ms);
+}
+
+.animate-aura-drift {
+  animation: aura-drift 14s ease-in-out infinite;
+}
+
+.animate-flow-pulse {
+  animation: flow-pulse 3.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+.animate-breathe {
+  animation: breathe 3s ease-in-out infinite;
 }
 
 @media (prefers-reduced-motion: reduce) {

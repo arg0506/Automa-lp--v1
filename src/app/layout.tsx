@@ -35,8 +35,12 @@ export const metadata: Metadata = {
 
 export const viewport: Viewport = {
   themeColor: "#F0F0EF",
-  colorScheme: "light",
+  colorScheme: "light dark",
 };
+
+const themeInitScript = `
+(function(){try{var t=localStorage.getItem("automa-theme");if(t==="dark"){document.documentElement.classList.add("dark");document.documentElement.style.colorScheme="dark";var m=document.querySelector('meta[name="theme-color"]');if(m)m.content="#171C1D";}}catch(e){}})();
+`;
 
 export default function RootLayout({
   children,
@@ -47,12 +51,14 @@ export default function RootLayout({
     <html
       lang="en"
       data-scroll-behavior="smooth"
+      suppressHydrationWarning
       className={`${inter.variable} ${newsreader.variable}`}
     >
-      <body className="bg-[#F0F0EF] text-[#1F2627] antialiased font-sans selection:bg-[#22292A] selection:text-[#F0F0EF]">
+      <body className="bg-[#F0F0EF] text-[#1F2627] antialiased font-sans selection:bg-[#22292A] selection:text-[#F0F0EF] dark:bg-[#171C1D] dark:text-[#F0F0EF] dark:selection:bg-[#F0F0EF] dark:selection:text-[#171C1D]">
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
         <a
           href="#main"
-          className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#22292A] focus:text-[#F0F0EF] focus:rounded-md focus:text-xs"
+          className="sr-only focus:not-sr-only focus:absolute focus:top-4 focus:left-4 focus:z-50 focus:px-4 focus:py-2 focus:bg-[#22292A] focus:text-[#F0F0EF] focus:rounded-md focus:text-xs dark:focus:bg-[#F0F0EF] dark:focus:text-[#171C1D]"
         >
           Skip to content
         </a>

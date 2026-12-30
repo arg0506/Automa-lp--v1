@@ -1,5 +1,6 @@
 import Nav from "@/components/layout/Nav";
 import LoadingScreen from "@/components/ui/LoadingScreen";
+import { ScrollProgressBar } from "@/components/ui/MotionPrimitives";
 import Hero from "@/components/sections/Hero";
 import Vision from "@/components/sections/Vision";
 import HowItWorks from "@/components/sections/HowItWorks";
@@ -12,6 +13,7 @@ export default function Page() {
   return (
     <>
       <LoadingScreen />
+      <ScrollProgressBar />
       <Nav />
       <main id="main">
         <Hero />

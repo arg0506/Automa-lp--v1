@@ -2,17 +2,17 @@ import type { DiagramName } from "@/content/docs";
 
 // Inline SVG diagrams styled to match the light editorial / dark slate landing palette.
 
-const ink = "#1D2425";
-const lightInk = "#F0F0EF";
-const muted = "#555E60";
-const lightMuted = "#C2CACB";
-const dim = "#788081";
-const edge = "rgba(29,36,37,0.30)";
-const arrowHead = "rgba(29,36,37,0.62)";
-const panel = "#FFFFFF";
-const accentFill = "#22292A";
-const accentStroke = "#22292A";
-const softPlum = "#9C7B99";
+const ink = "var(--diagram-ink)";
+const lightInk = "var(--diagram-light-ink)";
+const muted = "var(--diagram-muted)";
+const lightMuted = "var(--diagram-light-muted)";
+const dim = "var(--diagram-dim)";
+const edge = "var(--diagram-edge)";
+const arrowHead = "var(--diagram-arrow)";
+const panel = "var(--diagram-panel)";
+const accentFill = "var(--diagram-accent-fill)";
+const accentStroke = "var(--diagram-accent-stroke)";
+const softPlum = "var(--diagram-soft-plum)";
 
 type Tone = "default" | "accent" | "dim";
 
@@ -33,13 +33,13 @@ function Node({
   sub?: string;
   tone?: Tone;
 }) {
-  const fill = tone === "accent" ? accentFill : tone === "dim" ? "#F4F4F2" : panel;
+  const fill = tone === "accent" ? accentFill : tone === "dim" ? "var(--diagram-panel-dim)" : panel;
   const stroke =
     tone === "accent"
       ? accentStroke
       : tone === "dim"
-        ? "rgba(29,36,37,0.12)"
-        : "rgba(29,36,37,0.18)";
+        ? "var(--diagram-panel-dim-stroke)"
+        : "var(--diagram-panel-stroke)";
   const titleFill = tone === "accent" ? lightInk : ink;
   const subFill = tone === "accent" ? lightMuted : tone === "dim" ? dim : muted;
   const titleY = sub ? y + h / 2 - 2 : y + h / 2 + 5;
@@ -104,7 +104,7 @@ function Arrow({
 
 function Frame({ w, h, label, children }: { w: number; h: number; label: string; children: React.ReactNode }) {
   return (
-    <div className="overflow-x-auto rounded-[14px] border border-black/[0.07] bg-white/80 p-4 sm:p-6">
+    <div className="overflow-x-auto rounded-[14px] border border-black/[0.07] bg-white/80 p-4 dark:border-white/[0.08] dark:bg-[#1E2426] sm:p-6">
       <svg
         role="img"
         aria-label={label}
@@ -126,7 +126,7 @@ function Overview() {
       <Node x={560} y={24} w={200} title="Service provider" sub="Price, identity, payment flow" />
 
       <Node x={170} y={150} w={460} h={100} tone="accent" title="Automa" sub="Policy engine · Agent wallets · Audit trail" />
-      <text x={614} y={172} textAnchor="end" fontSize={10} fill="#E5B7D5" letterSpacing={1.2}>
+      <text x={614} y={172} textAnchor="end" fontSize={10} fill="var(--diagram-accent-tag)" letterSpacing={1.2}>
         PLANNED
       </text>
 
@@ -208,13 +208,13 @@ function Balance() {
       <text x={40} y={34} fontSize={13} fontWeight={600} fill={ink}>
         Wallet balance · total 10.00
       </text>
-      <rect x={sx} y={46} width={scale(spent)} height={44} rx={6} fill="#22292A" />
+      <rect x={sx} y={46} width={scale(spent)} height={44} rx={6} fill={accentFill} />
       <rect x={rx} y={46} width={scale(reserved)} height={44} fill={softPlum} />
-      <rect x={ax} y={46} width={scale(available)} height={44} rx={6} fill="#E4E4E1" />
-      <text x={sx + scale(spent) / 2} y={73} textAnchor="middle" fontSize={12} fill="#F0F0EF">
+      <rect x={ax} y={46} width={scale(available)} height={44} rx={6} fill="var(--diagram-bar-bg)" />
+      <text x={sx + scale(spent) / 2} y={73} textAnchor="middle" fontSize={12} fill={lightInk}>
         Spent 3.00
       </text>
-      <text x={rx + scale(reserved) / 2} y={73} textAnchor="middle" fontSize={12} fill="#FFFFFF">
+      <text x={rx + scale(reserved) / 2} y={73} textAnchor="middle" fontSize={12} fill="#171C1D">
         Reserved 1.50
       </text>
       <text x={ax + scale(available) / 2} y={73} textAnchor="middle" fontSize={12} fill={ink}>
@@ -224,7 +224,7 @@ function Balance() {
       <text x={40} y={142} fontSize={13} fontWeight={600} fill={ink}>
         Daily budget · limit 10.00
       </text>
-      <rect x={sx} y={154} width={scale(spent + reserved)} height={44} rx={6} fill="#22292A" />
+      <rect x={sx} y={154} width={scale(spent + reserved)} height={44} rx={6} fill={accentFill} />
       <rect
         x={sx + scale(spent + reserved)}
         y={154}
@@ -232,10 +232,10 @@ function Balance() {
         height={44}
         rx={6}
         fill="none"
-        stroke="rgba(29,36,37,0.28)"
+        stroke={edge}
         strokeDasharray="5 5"
       />
-      <text x={sx + scale(spent + reserved) / 2} y={181} textAnchor="middle" fontSize={12} fill="#F0F0EF">
+      <text x={sx + scale(spent + reserved) / 2} y={181} textAnchor="middle" fontSize={12} fill={lightInk}>
         Used 4.50
       </text>
       <text x={sx + scale(spent + reserved) + scale(total - spent - reserved) / 2} y={181} textAnchor="middle" fontSize={12} fill={muted}>
@@ -268,8 +268,8 @@ function PolicyPipeline() {
         const y = 20 + i * 36;
         return (
           <g key={c}>
-            <rect x={30} y={y} width={500} height={28} rx={6} fill="#F7F7F5" stroke="rgba(29,36,37,0.10)" />
-            <circle cx={50} cy={y + 14} r={9} fill="none" stroke="rgba(29,36,37,0.24)" />
+            <rect x={30} y={y} width={500} height={28} rx={6} fill="var(--diagram-row-bg)" stroke="var(--diagram-panel-dim-stroke)" />
+            <circle cx={50} cy={y + 14} r={9} fill="none" stroke={edge} />
             <text x={50} y={y + 18} textAnchor="middle" fontSize={10} fill={muted}>
               {i + 1}
             </text>
@@ -358,8 +358,8 @@ function TrustBoundary() {
         width={760}
         height={160}
         rx={14}
-        fill="#F7F7F5"
-        stroke="rgba(29,36,37,0.16)"
+        fill="var(--diagram-row-bg)"
+        stroke="var(--diagram-panel-stroke)"
         strokeDasharray="6 6"
       />
       <text x={38} y={44} fontSize={11} fontWeight={600} fill={muted} letterSpacing={1.5}>
@@ -373,7 +373,7 @@ function TrustBoundary() {
       </text>
 
       <line x1={20} y1={210} x2={780} y2={210} stroke={softPlum} strokeWidth={1.4} strokeDasharray="3 5" />
-      <text x={780} y={204} textAnchor="end" fontSize={11} fill="#7B5E78">
+      <text x={780} y={204} textAnchor="end" fontSize={11} fill="var(--diagram-plum-text)">
         trust boundary
       </text>
 
@@ -383,8 +383,8 @@ function TrustBoundary() {
         width={760}
         height={144}
         rx={14}
-        fill="rgba(34,41,42,0.04)"
-        stroke="rgba(34,41,42,0.2)"
+        fill="var(--diagram-onchain-bg)"
+        stroke="var(--diagram-onchain-stroke)"
       />
       <text x={38} y={250} fontSize={11} fontWeight={600} fill={ink} letterSpacing={1.5}>
         ON-CHAIN · NEAR PROTOCOL
