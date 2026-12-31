@@ -40,6 +40,7 @@ export default function FinalCTA() {
             <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
               <motion.a
                 href="/app"
+                data-gsap="magnetic"
                 whileHover={reduce ? undefined : { y: -2 }}
                 whileTap={reduce ? undefined : { scale: 0.97 }}
                 transition={{ duration: 0.16 }}

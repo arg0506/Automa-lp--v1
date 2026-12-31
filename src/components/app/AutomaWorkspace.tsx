@@ -641,6 +641,7 @@ export function AutomaWorkspace() {
                     <div className="mt-9 flex flex-wrap items-center gap-3">
                       <button
                         type="button"
+                        data-gsap="magnetic"
                         onClick={() => setTab("chat")}
                         className="rounded-full bg-gradient-to-r from-[#173634] via-[#1F2F42] to-[#36263A] px-5 py-2.5 text-[13px] font-medium text-[#F7F9F9] shadow-[0_10px_24px_-12px_rgba(31,47,66,0.55)] transition-all hover:brightness-110 active:scale-[0.985] dark:from-[#9DD1CA] dark:via-[#B8C7F0] dark:to-[#ECCBE0] dark:text-[#111617]"
                       >

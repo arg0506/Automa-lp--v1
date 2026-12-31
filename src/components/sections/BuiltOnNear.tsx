@@ -105,6 +105,7 @@ export default function BuiltOnNear() {
               ].map((chain) => (
                 <Image
                   key={chain.name}
+                  data-gsap="chain-wave"
                   src={chain.src}
                   alt={chain.name}
                   title={chain.name}

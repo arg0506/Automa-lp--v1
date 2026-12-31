@@ -22,7 +22,10 @@ export default function ChainMarquee() {
       aria-label="Supported blockchains"
       className="relative overflow-hidden border-y border-black/[0.06] bg-[#F5F5F3] py-6 dark:border-white/[0.07] dark:bg-[#151A1B] md:py-7"
     >
-      <div className="marquee-wrap relative w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent_0%,black_10%,black_90%,transparent_100%)]">
+      <div
+        data-gsap="marquee-track"
+        className="marquee-wrap relative w-full overflow-hidden [mask-image:linear-gradient(to_right,transparent_0%,black_10%,black_90%,transparent_100%)] will-change-transform"
+      >
         <div className="animate-chain-marquee items-center gap-14 pr-14 md:gap-20 md:pr-20">
           {track.map((chain, idx) => (
             <Image

@@ -77,8 +77,6 @@ export default function Hero() {
     offset: ["start start", "end start"],
   });
   const cardY = useTransform(scrollYProgress, [0, 1], [0, -28]);
-  const horizonY = useTransform(scrollYProgress, [0, 1], [0, 48]);
-  const horizonScale = useTransform(scrollYProgress, [0, 1], [1, 1.05]);
   const copyOpacity = useTransform(scrollYProgress, [0, 0.75], [1, 0.45]);
 
   // Interactive response state
@@ -215,26 +213,20 @@ export default function Hero() {
         style={reducedMotion ? undefined : { opacity: copyOpacity }}
         className="relative z-20 mx-auto flex w-full max-w-[820px] flex-col items-center px-6 pt-12 text-center will-change-transform sm:pt-16 md:pt-20"
       >
-        <h1
-          className="hero-rise font-serif text-[clamp(3.1rem,6vw,4.95rem)] font-normal leading-[1.02] tracking-[-0.03em] text-[#1D2425] dark:text-[#F0F0EF]"
-          style={{ ["--d" as string]: "40ms" }}
-        >
+        <h1 className="font-serif text-[clamp(3.1rem,6vw,4.95rem)] font-normal leading-[1.02] tracking-[-0.03em] text-[#1D2425] dark:text-[#F0F0EF]">
           {site.hero.headlineSans}
           <br />
           {site.hero.headlineSerif}
         </h1>
 
-        <p
-          className="hero-rise mt-4 max-w-[600px] text-[15px] leading-[1.55] tracking-[-0.01em] text-[#4E5657] dark:text-[#B4BCBE] sm:text-[15.5px]"
-          style={{ ["--d" as string]: "120ms" }}
-        >
+        <p className="mt-4 max-w-[600px] text-[15px] leading-[1.55] tracking-[-0.01em] text-[#4E5657] dark:text-[#B4BCBE] sm:text-[15.5px]">
           {site.hero.subtitle}
         </p>
 
         <motion.form
           onSubmit={handleSubmit}
-          style={reducedMotion ? { ["--d" as string]: "200ms" } : { y: cardY, ["--d" as string]: "200ms" }}
-          className="hero-rise relative mt-10 w-full max-w-[548px] overflow-hidden rounded-[15px] border border-white/[0.08] bg-gradient-to-b from-[#252D2E] to-[#1E2526] px-5 pt-5 pb-4 text-left text-[#F0F0EF] shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_32px_70px_-18px_rgba(18,26,27,0.48),0_12px_28px_-10px_rgba(18,26,27,0.28)] transition-[border-color,box-shadow] duration-200 will-change-transform focus-within:border-white/[0.18] focus-within:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_34px_76px_-18px_rgba(18,26,27,0.56),0_12px_28px_-10px_rgba(18,26,27,0.34)] dark:border-white/[0.12] dark:from-[#232B2C] dark:to-[#1B2223] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_34px_80px_-20px_rgba(0,0,0,0.72)] sm:mt-11 sm:px-6"
+          style={reducedMotion ? undefined : { y: cardY }}
+          className="relative mt-10 w-full max-w-[548px] overflow-hidden rounded-[15px] border border-white/[0.08] bg-gradient-to-b from-[#252D2E] to-[#1E2526] px-5 pt-5 pb-4 text-left text-[#F0F0EF] shadow-[inset_0_1px_0_rgba(255,255,255,0.09),0_32px_70px_-18px_rgba(18,26,27,0.48),0_12px_28px_-10px_rgba(18,26,27,0.28)] transition-[border-color,box-shadow] duration-200 will-change-transform focus-within:border-white/[0.18] focus-within:shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_34px_76px_-18px_rgba(18,26,27,0.56),0_12px_28px_-10px_rgba(18,26,27,0.34)] dark:border-white/[0.12] dark:from-[#232B2C] dark:to-[#1B2223] dark:shadow-[inset_0_1px_0_rgba(255,255,255,0.1),0_34px_80px_-20px_rgba(0,0,0,0.72)] sm:mt-11 sm:px-6"
         >
           {/* Ambient drifting sheen along the top edge of the command box */}
           <span
@@ -395,6 +387,7 @@ export default function Hero() {
 
             <motion.button
               type="submit"
+              data-gsap="magnetic"
               aria-label="Submit prompt"
               whileHover={reducedMotion ? undefined : { scale: 1.06 }}
               whileTap={reducedMotion ? undefined : { scale: 0.92 }}
@@ -412,10 +405,7 @@ export default function Hero() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 z-10 h-16 bg-gradient-to-b from-[#F0F0EF] to-transparent dark:from-[#171C1D]"
         />
-        <motion.div
-          style={reducedMotion ? undefined : { y: horizonY, scale: horizonScale }}
-          className="will-change-transform"
-        >
+        <div data-gsap="hero-horizon" className="will-change-transform">
           <Image
             src="/particle-horizon.webp"
             alt=""
@@ -439,7 +429,7 @@ export default function Hero() {
             sizes="100vw"
             className="hidden h-[230px] w-full object-cover object-[50%_58%] dark:block sm:h-[290px] md:h-[340px] lg:h-[360px]"
           />
-        </motion.div>
+        </div>
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-20 bg-gradient-to-t from-[#22292A] via-[#22292A]/55 to-transparent dark:from-[#1C2224] dark:via-[#1C2224]/60"

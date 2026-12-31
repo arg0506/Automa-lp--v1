@@ -3,6 +3,7 @@ import Script from "next/script";
 import { Inter, Newsreader } from "next/font/google";
 import "./globals.css";
 import { site } from "@/content/site";
+import GsapSiteChoreography from "@/components/ui/GsapSiteChoreography";
 
 const SITE_URL = "https://automa.xyz";
 
@@ -115,6 +116,7 @@ export default function RootLayout({
         <noscript>
           <style>{"[data-reveal]{opacity:1!important;transform:none!important}.automa-loader{display:none!important}"}</style>
         </noscript>
+        <GsapSiteChoreography />
         {children}
       </body>
     </html>
