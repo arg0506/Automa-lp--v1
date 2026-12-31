@@ -41,7 +41,7 @@ const PROVIDERS = {
   },
 };
 
-// Minimal ANSI palette echoing Automa's teal / indigo / plum triad
+// True-color RGB triad echoing Automa's landing particle horizon (teal · indigo · plum)
 const TTY = Boolean(process.stdout.isTTY) && !process.env.NO_COLOR;
 const c = {
   reset: TTY ? "\x1b[0m" : "",
@@ -50,10 +50,32 @@ const c = {
   teal: TTY ? "\x1b[38;2;104;168;160m" : "",
   indigo: TTY ? "\x1b[38;2;143;164;220m" : "",
   plum: TTY ? "\x1b[38;2;229;183;213m" : "",
+  slate: TTY ? "\x1b[38;2;142;152;154m" : "",
+  ink: TTY ? "\x1b[38;2;234;238;238m" : "",
   green: TTY ? "\x1b[38;2;114;201;146m" : "",
   red: TTY ? "\x1b[38;2;224;122;133m" : "",
   amber: TTY ? "\x1b[38;2;238;188;104m" : "",
 };
+
+const TRIAD = [
+  [104, 168, 160], // #68A8A0 teal
+  [143, 164, 220], // #8FA4DC periwinkle
+  [229, 183, 213], // #E5B7D5 dusty plum
+];
+
+function triadColor(t, alpha = 1) {
+  if (!TTY) return "";
+  const clamped = Math.max(0, Math.min(1, t));
+  const scaled = clamped * (TRIAD.length - 1);
+  const idx = Math.min(TRIAD.length - 2, Math.floor(scaled));
+  const local = scaled - idx;
+  const a = TRIAD[idx];
+  const b = TRIAD[idx + 1];
+  const r = Math.round((a[0] + (b[0] - a[0]) * local) * alpha + 23 * (1 - alpha));
+  const g = Math.round((a[1] + (b[1] - a[1]) * local) * alpha + 28 * (1 - alpha));
+  const bl = Math.round((a[2] + (b[2] - a[2]) * local) * alpha + 29 * (1 - alpha));
+  return `\x1b[38;2;${r};${g};${bl}m`;
+}
 
 function maskSecret(val) {
   if (!val) return `${c.dim}(not set)${c.reset}`;
@@ -103,39 +125,127 @@ function getEffectiveConfig() {
       process.env.GEMINI_API_KEY ||
       "",
     model: process.env.AUTOMA_CLI_MODEL || saved.model || "",
-    baseUrl: process.env.AUTOMA_CLI_BASE_URL || saved.baseUrl || "https://openrouter.ai/api/v1",
-    automaUrl: normalizeUrl(process.env.AUTOMA_API_URL || saved.automaUrl || DEFAULT_AUTOMA_URL),
+    baseUrl:
+      process.env.AUTOMA_CLI_BASE_URL ||
+      saved.baseUrl ||
+      "https://openrouter.ai/api/v1",
+    automaUrl: normalizeUrl(
+      process.env.AUTOMA_API_URL || saved.automaUrl || DEFAULT_AUTOMA_URL,
+    ),
     agentKey: process.env.AUTOMA_AGENT_KEY || saved.agentKey || "",
     defaultChain: saved.defaultChain || "near:testnet",
   };
 }
 
-function printBanner(cfg) {
+function getBannerWidth() {
+  const cols = Number(process.stdout.columns || 76);
+  return Math.max(46, Math.min(68, cols - 4));
+}
+
+function gradientRule(width) {
+  if (!TTY) return `  ${"─".repeat(width)}`;
+  let out = "  ";
+  for (let i = 0; i < width; i++) {
+    const t = i / Math.max(1, width - 1);
+    const fade = Math.sin(t * Math.PI);
+    out += `${triadColor(t, 0.28 + 0.65 * fade)}─`;
+  }
+  return `${out}${c.reset}`;
+}
+
+/**
+ * Generates a delicate stippled particle horizon echoing Automa's landing hero.
+ */
+function buildParticleHorizonLines(width, phase = 0) {
+  const rows = 5;
+  const glyphs = [" ", "·", "‧", "˙", "◦", "•"];
+  const lines = [];
+
+  for (let r = 0; r < rows; r++) {
+    const rowNorm = r / (rows - 1); // 0 = top mist, 1 = dense crest base
+    let line = "  ";
+    for (let x = 0; x < width; x++) {
+      const u = x / Math.max(1, width - 1);
+      // Center-weighted rolling horizon crest with organic harmonic undulation
+      const edgeFade = Math.sin(u * Math.PI);
+      const ridge =
+        0.55 * Math.sin(u * Math.PI * 2.4 + phase) +
+        0.28 * Math.sin(u * Math.PI * 5.2 - phase * 1.4) +
+        0.17 * Math.cos(u * Math.PI * 9.0 + r * 0.9);
+      const targetHeight = 0.22 + 0.72 * rowNorm + ridge * 0.16;
+
+      // Deterministic pseudo-random stipple so the field looks hand-dithered
+      const hash = Math.abs(Math.sin((x + 1) * 12.9898 + (r + 1) * 78.233 + phase * 3.1) * 43758.5453) % 1;
+      const density = targetHeight * (0.28 + 0.82 * edgeFade);
+      const energy = density - hash * 0.68;
+
+      if (energy <= 0.08) {
+        line += " ";
+      } else {
+        const gIdx = Math.min(glyphs.length - 1, Math.max(1, Math.floor(energy * glyphs.length)));
+        const ch = glyphs[gIdx];
+        if (!TTY) {
+          line += ch;
+        } else {
+          const brightness = Math.min(1, 0.25 + energy * 0.85 * edgeFade);
+          line += `${triadColor(u, brightness)}${ch}`;
+        }
+      }
+    }
+    lines.push(`${line}${c.reset}`);
+  }
+  return lines;
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+function renderBannerText(cfg, width, phase = 0) {
   const meta = PROVIDERS[cfg.provider] ?? PROVIDERS.anthropic;
   const model = cfg.model || meta.defaultModel;
-  console.log("");
-  console.log(
-    `${c.bold}${c.teal}╭─────────────────────────────────────────────────────────╮${c.reset}`,
-  );
-  console.log(
-    `${c.bold}${c.teal}│${c.reset}  ${c.bold}◆ Automa CLI${c.reset} ${c.dim}v${VERSION} · Open Beta${c.reset}                       ${c.bold}${c.teal}│${c.reset}`,
-  );
-  console.log(
-    `${c.bold}${c.teal}│${c.reset}  ${c.dim}Policy-controlled AI agent treasury in your terminal${c.reset}   ${c.bold}${c.teal}│${c.reset}`,
-  );
-  console.log(
-    `${c.bold}${c.teal}╰─────────────────────────────────────────────────────────╯${c.reset}`,
-  );
-  console.log(
-    `  ${c.dim}model${c.reset}   ${c.indigo}${meta.label}${c.reset} ${c.dim}·${c.reset} ${model} ${c.dim}(key ${maskSecret(cfg.apiKey)})${c.reset}`,
-  );
-  console.log(
-    `  ${c.dim}server${c.reset}  ${cfg.automaUrl}  ${c.dim}agent${c.reset} ${maskSecret(cfg.agentKey)}`,
-  );
-  console.log(
-    `  ${c.dim}type${c.reset} ${c.plum}/help${c.reset} ${c.dim}for commands,${c.reset} ${c.plum}/config${c.reset} ${c.dim}to set your API key, or ask naturally.${c.reset}`,
-  );
-  console.log("");
+  const host = cfg.automaUrl.replace(/^https?:\/\//, "");
+  const horizon = buildParticleHorizonLines(width, phase);
+
+  const lines = [
+    "",
+    `  ${c.bold}${c.ink}◆  Automa${c.reset}   ${c.slate}open beta · v${VERSION} · 15 networks${c.reset}`,
+    `  ${c.dim}Policy-controlled AI agent treasury, in your terminal.${c.reset}`,
+    "",
+    `  ${c.slate}model${c.reset}   ${c.indigo}${meta.label}${c.reset} ${c.dim}· ${model} · key ${c.reset}${maskSecret(cfg.apiKey)}`,
+    `  ${c.slate}server${c.reset}  ${c.ink}${host}${c.reset}   ${c.slate}agent${c.reset} ${maskSecret(cfg.agentKey)}`,
+    "",
+    gradientRule(width),
+    ...horizon,
+    gradientRule(width),
+    `  ${c.dim}ask naturally, or type${c.reset} ${c.plum}/help${c.reset} ${c.dim}·${c.reset} ${c.plum}/config${c.reset} ${c.dim}·${c.reset} ${c.plum}/prices${c.reset} ${c.dim}·${c.reset} ${c.plum}/chains${c.reset}`,
+    "",
+  ];
+  return lines;
+}
+
+function printBanner(cfg) {
+  const width = getBannerWidth();
+  console.log(renderBannerText(cfg, width, 0.35).join("\n"));
+}
+
+async function printAnimatedBanner(cfg) {
+  const width = getBannerWidth();
+  if (!TTY) {
+    printBanner(cfg);
+    return;
+  }
+  const frames = 6;
+  for (let i = 0; i < frames; i++) {
+    const phase = 0.35 + (frames - 1 - i) * 0.28;
+    const text = renderBannerText(cfg, width, phase).join("\n");
+    if (i > 0) {
+      // Move cursor back up to redraw only the banner lines cleanly
+      process.stdout.write(`\x1b[${text.split("\n").length}A`);
+    }
+    process.stdout.write(`${text}\n`);
+    if (i < frames - 1) await sleep(55);
+  }
 }
 
 function printHelp() {
@@ -187,7 +297,7 @@ async function apiJson(cfg, route, options = {}) {
 }
 
 function logTool(name, detail) {
-  console.log(`  ${c.teal}●${c.reset} ${c.bold}${name}${c.reset}${c.dim}(${detail})${c.reset}`);
+  console.log(`  ${c.teal}◦${c.reset} ${c.ink}${name}${c.reset} ${c.dim}· ${detail}${c.reset}`);
 }
 
 async function toolStatus(cfg) {
@@ -722,10 +832,10 @@ async function main() {
       return;
     }
 
-    printBanner(cfg);
+    await printAnimatedBanner(cfg);
     if (!cfg.apiKey) {
       console.log(
-        `  ${c.amber}!${c.reset} No LLM API key detected yet. Slash commands work right now — run ${c.plum}/config${c.reset} anytime to connect your key.\n`,
+        `  ${c.amber}◦${c.reset} ${c.dim}No LLM key set yet — slash commands work now. Run${c.reset} ${c.plum}/config${c.reset} ${c.dim}to connect yours.${c.reset}\n`,
       );
     }
 
@@ -733,7 +843,7 @@ async function main() {
     while (true) {
       let line;
       try {
-        line = await rl.question(`${c.bold}${c.teal}automa>${c.reset} `);
+        line = await rl.question(`  ${c.plum}❯${c.reset} `);
       } catch {
         break;
       }
@@ -753,7 +863,7 @@ async function main() {
       if (trimmed === "/clear") {
         history.length = 0;
         console.clear();
-        printBanner(cfg);
+        await printAnimatedBanner(cfg);
         continue;
       }
 
