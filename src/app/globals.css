@@ -223,6 +223,41 @@
   animation: breathe 3s ease-in-out infinite;
 }
 
+@keyframes chain-marquee {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(-50%, 0, 0);
+  }
+}
+
+.animate-chain-marquee {
+  display: flex;
+  width: max-content;
+  animation: chain-marquee 34s linear infinite;
+  will-change: transform;
+}
+
+.marquee-wrap:hover .animate-chain-marquee {
+  animation-play-state: paused;
+}
+
+/* Soft institutional color atmosphere (teal · periwinkle · dusty plum) */
+.automa-app-bg {
+  background-image:
+    radial-gradient(62rem 36rem at 8% -4%, rgba(104, 168, 160, 0.11), transparent 62%),
+    radial-gradient(56rem 34rem at 94% 2%, rgba(143, 164, 220, 0.12), transparent 60%),
+    radial-gradient(52rem 32rem at 52% 104%, rgba(229, 183, 213, 0.11), transparent 64%);
+}
+
+.dark .automa-app-bg {
+  background-image:
+    radial-gradient(62rem 36rem at 8% -4%, rgba(104, 168, 160, 0.10), transparent 62%),
+    radial-gradient(56rem 34rem at 94% 2%, rgba(143, 164, 220, 0.10), transparent 60%),
+    radial-gradient(52rem 32rem at 52% 104%, rgba(229, 183, 213, 0.08), transparent 64%);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
