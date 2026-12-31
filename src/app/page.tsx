@@ -4,6 +4,7 @@ import LoadingScreen from "@/components/ui/LoadingScreen";
 import { ScrollProgressBar } from "@/components/ui/MotionPrimitives";
 import { HomeStructuredData } from "@/components/seo/StructuredData";
 import Hero from "@/components/sections/Hero";
+import ChainMarquee from "@/components/sections/ChainMarquee";
 import Vision from "@/components/sections/Vision";
 import HowItWorks from "@/components/sections/HowItWorks";
 import UseCases from "@/components/sections/UseCases";
@@ -26,6 +27,7 @@ export default function Page() {
       <Nav />
       <main id="main">
         <Hero />
+        <ChainMarquee />
         <Vision />
         <HowItWorks />
         <UseCases />

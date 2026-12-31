@@ -83,6 +83,40 @@ export default function BuiltOnNear() {
             </Reveal>
           ))}
         </div>
+
+        {/* Real official chain logo strip */}
+        <Reveal delay={0.18}>
+          <div className="mt-14 flex flex-wrap items-center justify-between gap-5 border-t border-white/[0.08] pt-8">
+            <span className="text-[11px] font-medium uppercase tracking-[0.16em] text-[#8E989A]">
+              Connected across 15 networks
+            </span>
+            <div className="flex flex-wrap items-center gap-3">
+              {[
+                { name: "NEAR", src: "/chains/near.png" },
+                { name: "Ethereum", src: "/chains/ethereum.png" },
+                { name: "Base", src: "/chains/base.png" },
+                { name: "Arbitrum", src: "/chains/arbitrum.png" },
+                { name: "Optimism", src: "/chains/optimism.png" },
+                { name: "Polygon", src: "/chains/polygon.png" },
+                { name: "Solana", src: "/chains/solana.png" },
+                { name: "Bitcoin", src: "/chains/bitcoin.png" },
+                { name: "Sui", src: "/chains/sui.png" },
+                { name: "USDC", src: "/chains/usdc.png" },
+              ].map((chain) => (
+                <Image
+                  key={chain.name}
+                  src={chain.src}
+                  alt={chain.name}
+                  title={chain.name}
+                  width={36}
+                  height={36}
+                  unoptimized
+                  className="h-9 w-9 shrink-0 rounded-full object-contain opacity-90 transition-all duration-200 hover:scale-110 hover:opacity-100"
+                />
+              ))}
+            </div>
+          </div>
+        </Reveal>
       </div>
     </section>
   );
