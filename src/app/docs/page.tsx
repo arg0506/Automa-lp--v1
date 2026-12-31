@@ -82,6 +82,7 @@ const sectionIcons: Record<string, LucideIcon> = {
   faq: HelpCircle,
   glossary: BookText,
   "responsible-use": Handshake,
+  "multi-chain-open-beta": Network,
 };
 
 const quickStart: { href: string; icon: LucideIcon; title: string; body: string }[] = [
@@ -179,7 +180,7 @@ function DocsTopBar() {
           </Link>
           <ThemeToggle />
           <Link
-            href="/#vision"
+            href="/app"
             className="rounded-[7px] bg-[#22292A] px-4 py-1.5 text-[13px] font-medium text-[#F0F0EF] transition-colors hover:bg-[#191F20] dark:bg-[#F0F0EF] dark:text-[#171C1D] dark:hover:bg-white"
           >
             {site.hero.primaryCta}
@@ -195,12 +196,6 @@ export default function DocsPage() {
     <div className="min-h-screen bg-[#F0F0EF] text-[#1D2425] dark:bg-[#171C1D] dark:text-[#F0F0EF]">
       <DocsStructuredData />
       <ScrollProgressBar />
-      <a
-        href="#docs-main"
-        className="sr-only focus:not-sr-only focus:absolute focus:left-4 focus:top-4 focus:z-[60] focus:rounded-md focus:bg-[#22292A] focus:px-4 focus:py-2 focus:text-xs focus:text-[#F0F0EF] dark:focus:bg-[#F0F0EF] dark:focus:text-[#171C1D]"
-      >
-        Skip to content
-      </a>
 
       <DocsTopBar />
 

@@ -46,10 +46,10 @@ export const docs = {
   eyebrowSans: "Automa",
   headlineSerif: "Documentation.",
   intro:
-    "Programmable financial infrastructure for the agentic economy. Automa is a project concept for giving autonomous AI agents a controlled way to hold funds, request payments, and pay for digital services, while keeping human-defined rules, budgets, and visibility at the center.",
-  network: "NEAR Protocol",
+    "Open Beta documentation for Automa's multi-chain financial infrastructure for the agentic economy. Built on NEAR Protocol with Meteor Wallet integration, universal wallet sign-in, live RPC adapters across 15 networks (NEAR, EVM, Solana, Bitcoin, Sui), fail-closed USD budgets, and NEAR Chain Signatures MPC payload preparation.",
+  network: "NEAR · EVM · Solana · Bitcoin · Sui",
   status:
-    "Product and architecture documentation. Features described as planned or conceptual should not be interpreted as proof that they are already deployed or audited.",
+    "Open Beta live in /app. Direct transaction signing is enabled on NEAR Testnet (Mainnet opt-in via AUTOMA_ENABLE_MAINNET=true); EVM, Solana, Bitcoin, and Sui currently support live RPC validation, balance/fee/finality inspection, USD budget checks, and MPC dry-run intent preparation.",
   statusLegend: [
     { label: "Planned", text: "Designed or proposed. Not built." },
     { label: "In development", text: "Being built. Details may change." },
@@ -1119,6 +1119,78 @@ export const docs = {
         {
           type: "p",
           text: "Before using Automa with meaningful funds, verify the current release, supported network and assets, wallet custody model, policy-enforcement mechanism, contract addresses, and security disclosures from official project materials.",
+        },
+      ],
+    },
+    {
+      id: "multi-chain-open-beta",
+      number: "23",
+      title: "Multi-Chain & Open Beta",
+      group: "Reference",
+      blocks: [
+        {
+          type: "p",
+          text: "Automa Open Beta exposes a unified **ChainAdapter** layer using **CAIP-2** chain IDs and **CAIP-19** asset identifiers. Non-native assets pin exact Circle-verified contract, mint, or coinType addresses so policy checks never rely on spoofable ticker symbols alone.",
+        },
+        { type: "h3", text: "23.1 Supported networks (15 chains · 5 families)" },
+        {
+          type: "table",
+          head: ["Family", "Networks", "Decimals", "Pinned USDC", "Current Mode"],
+          rows: [
+            ["NEAR", "`near:testnet`, `near:mainnet`", "24", "—", "Direct signing live (Testnet default)"],
+            ["EVM", "Base, Base Sepolia, Ethereum, Sepolia, Arbitrum One, Optimism, Polygon PoS", "18", "Native Circle ERC-20 (6 dec)", "Live RPC + MPC prep (`domain_id: 0`)"],
+            ["Solana (SVM)", "`solana:mainnet`, `solana:devnet`", "9", "Native SPL Mint (6 dec)", "Live RPC + MPC prep (`domain_id: 1`)"],
+            ["Bitcoin (UTXO)", "Bitcoin Mainnet, Bitcoin Testnet4", "8", "—", "Live mempool.space RPC + MPC prep (`domain_id: 0`)"],
+            ["Sui (Move)", "`sui:mainnet`, `sui:testnet`", "9", "Native CoinType (6 dec)", "Live Sui RPC + MPC prep (`domain_id: 1`)"],
+          ],
+        },
+        { type: "h3", text: "23.2 Universal wallet login & connections" },
+        {
+          type: "list",
+          items: [
+            "**NEAR:** Official **Meteor Wallet** via `@meteorwallet/sdk` (Web, Browser Extension, and Mobile QR/deep-link).",
+            "**EVM:** Any injected EIP-1193 wallet (`MetaMask`, `Coinbase Wallet`, `Rabby`, `Rainbow`, `Brave Wallet`) using `eth_requestAccounts` and `personal_sign`.",
+            "**Solana:** `Phantom`, `Solflare`, `Backpack`, or any `window.solana` provider with `signMessage`.",
+            "**Bitcoin:** `Unisat` (`requestAccounts` + `signMessage`).",
+            "**Sui:** `window.suiWallet` detection plus watch-only address connection across all 15 networks.",
+            "**Email fallback:** Existing scrypt-hashed email/password auth remains available on `/app`.",
+          ],
+        },
+        {
+          type: "note",
+          label: "Cryptographic verification status",
+          text: "Wallet sign-in issues single-use replay-protected server nonces (`wallet_auth_nonces`) and verifies signatures server-side before consuming the nonce or creating a session: **EIP-191 `ecrecover`** for EVM, **Ed25519** for Solana/NEAR/Sui (with public-key-to-address checks). Unsigned address-only login is disabled. Bitcoin BIP-322 sign-in verification is not yet enabled (sign in with EVM, Solana, or email/password, then link BTC read-only).",
+        },
+        { type: "h3", text: "23.3 Live USD oracle & fail-closed budgets" },
+        {
+          type: "p",
+          text: "Cross-chain spending policies evaluate amounts in integer **micro-USD (6 decimals, `BigInt`)** with ceiling rounding so zero floating-point math touches limits. The oracle queries **CoinGecko** first and automatically fails over to **Coinbase Spot API**. If prices exceed `AUTOMA_ORACLE_MAX_AGE_SECONDS` (default `300s`) or cannot be refreshed, policies **fail closed** and block spend.",
+        },
+        { type: "h3", text: "23.4 NEAR Chain Signatures (MPC)" },
+        {
+          type: "p",
+          text: "Automa prepares deterministic unsigned `sign` payloads for NEAR's official MPC contracts (`v1.signer` on mainnet, `v1.signer-prod.testnet` on testnet) using path `automa/{userId}/{agentSlug}/{chainId}/v{version}`. `domain_id: 0` selects **secp256k1 (ECDSA)** for EVM & Bitcoin; `domain_id: 1` selects **Ed25519 (FROST)** for Solana, Sui, and NEAR.",
+        },
+        { type: "h3", text: "23.5 Open Beta REST endpoints" },
+        {
+          type: "table",
+          head: ["Method & Path", "Auth", "Purpose"],
+          rows: [
+            ["`GET /api/v1/chains`", "Public", "Full 15-network directory, pinned assets, and capability flags."],
+            ["`POST /api/v1/chains/inspect`", "Rate-limited", "Live address validation, native/token balance, and fee estimate."],
+            ["`POST /api/v1/chains/tx-status`", "Rate-limited", "Live confirmation depth and finality verification across all 5 families."],
+            ["`GET /api/v1/chains/prices`", "Public", "Cached live USD oracle snapshot (CoinGecko → Coinbase fallback)."],
+            ["`POST /api/v1/chains/budget-check`", "Rate-limited", "5-step fail-closed cross-chain USD budget evaluator."],
+            ["`POST /api/v1/chains/mpc/prepare`", "Owner session", "Deterministic NEAR Chain Signatures dry-run payload builder."],
+            ["`POST /api/v1/auth/wallet/nonce`", "Public", "Issue single-use wallet sign-in challenge bound to chain + address."],
+            ["`POST /api/v1/auth/wallet/verify`", "Public", "Consume nonce, persist linked wallet, and set httpOnly session cookie."],
+            ["`GET/POST/DELETE /api/v1/linked-wallets`", "Owner session", "Manage and live-sync linked wallets across all 15 networks."],
+          ],
+        },
+        { type: "h3", text: "23.6 PostgreSQL production schema" },
+        {
+          type: "p",
+          text: "Local beta runs on SQLite WAL (`SCHEMA_VERSION = 2`). For multi-worker production deployments, ready-to-run PostgreSQL migrations live at `db/postgres/001_multichain.sql` (including row-locked `evm_nonces`, `NUMERIC(78,0)` raw balances, `price_snapshots`, `usd_budget_policies`, and `mpc_signing_intents`) and `db/postgres/002_seed_chains.sql` (idempotent seed for all 15 networks and pinned assets).",
         },
       ],
     },

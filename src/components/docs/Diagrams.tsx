@@ -127,7 +127,7 @@ function Overview() {
 
       <Node x={170} y={150} w={460} h={100} tone="accent" title="Automa" sub="Policy engine · Agent wallets · Audit trail" />
       <text x={614} y={172} textAnchor="end" fontSize={10} fill="var(--diagram-accent-tag)" letterSpacing={1.2}>
-        PLANNED
+        OPEN BETA
       </text>
 
       <Node x={170} y={300} w={460} h={52} tone="dim" title="NEAR Protocol" sub="Base chain for on-chain settlement" />
