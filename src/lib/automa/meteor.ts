@@ -76,3 +76,59 @@ export async function connectWithMeteorWallet(
     publicKey,
   };
 }
+
+function hexToBytes(hex: string): Uint8Array {
+  const clean = hex.trim();
+  const out = new Uint8Array(clean.length / 2);
+  for (let i = 0; i < out.length; i++) {
+    out[i] = Number.parseInt(clean.slice(i * 2, i * 2 + 2), 16);
+  }
+  return out;
+}
+
+/**
+ * Signs a real NEP-413 challenge message via Meteor Wallet SDK (`near::sign_message`).
+ */
+export async function signMessageWithMeteorWallet(params: {
+  accountId: string;
+  network: NearNetwork;
+  message: string;
+  recipient: string;
+  nonceHex: string;
+}): Promise<{ signature: string; publicKey: string }> {
+  const meteor = await getMeteorConnect();
+  const nonce = hexToBytes(params.nonceHex);
+  const action = await meteor.createAction({
+    id: "near::sign_message",
+    input: {
+      target: {
+        blockchain: "near",
+        network: params.network,
+        accountId: params.accountId,
+      },
+      messageParams: {
+        message: params.message,
+        recipient: params.recipient,
+        nonce,
+      },
+    },
+  });
+  const signed = await action.promptForExecution();
+  if (!signed?.signature || !signed?.publicKey) {
+    throw new Error("Meteor Wallet did not return a signed NEP-413 message.");
+  }
+  const sigBytes = signed.signature;
+  const sigStr =
+    typeof sigBytes === "string"
+      ? sigBytes
+      : Array.from(sigBytes)
+          .map((b) => b.toString(16).padStart(2, "0"))
+          .join("");
+  return {
+    signature: sigStr,
+    publicKey:
+      typeof signed.publicKey === "string"
+        ? signed.publicKey
+        : signed.publicKey.toString(),
+  };
+}

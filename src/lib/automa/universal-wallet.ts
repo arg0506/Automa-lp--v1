@@ -1,7 +1,10 @@
 "use client";
 
 import type { ChainFamily, ChainId } from "./chains/types";
-import { connectWithMeteorWallet } from "./meteor";
+import {
+  connectWithMeteorWallet,
+  signMessageWithMeteorWallet,
+} from "./meteor";
 
 export type WalletConnectorId = "meteor" | "evm" | "solana" | "bitcoin" | "sui";
 
@@ -286,39 +289,61 @@ function bytesToHex(bytes: Uint8Array): string {
 }
 
 /**
- * Requests a real wallet signature over the server-issued sign-in challenge when supported.
- * Returns null if the wallet only supports connection (never fabricates a signature).
+ * Requests a real wallet signature over the server-issued sign-in challenge
+ * across ALL 5 families: NEAR (NEP-413), EVM (EIP-191), Solana (Ed25519),
+ * Bitcoin (BIP-137), and Sui (PersonalMessage Ed25519).
  */
 export async function signChallengeWithWallet(
-  connector: WalletConnectorId,
-  address: string,
+  wallet: ConnectedWalletResult,
   message: string,
-): Promise<string | null> {
-  if (connector === "evm") {
+  meta: { nonceHex: string; recipient: string },
+): Promise<{ signature: string; publicKey?: string } | null> {
+  if (wallet.connector === "meteor") {
+    const net = wallet.chainId === "near:mainnet" ? "mainnet" : "testnet";
+    const signed = await signMessageWithMeteorWallet({
+      accountId: wallet.address,
+      network: net,
+      message,
+      recipient: meta.recipient,
+      nonceHex: meta.nonceHex,
+    });
+    return { signature: signed.signature, publicKey: signed.publicKey };
+  }
+
+  if (wallet.connector === "evm") {
     const eth = getEvmProvider();
     if (!eth) return null;
     const msgHex = `0x${bytesToHex(new TextEncoder().encode(message))}`;
     const sig = (await eth.request({
       method: "personal_sign",
-      params: [msgHex, address],
+      params: [msgHex, wallet.address],
     })) as string;
-    return typeof sig === "string" ? sig : null;
+    return typeof sig === "string" ? { signature: sig } : null;
   }
 
-  if (connector === "solana") {
+  if (wallet.connector === "solana") {
     const sol = getSolanaProvider();
     if (!sol?.provider.signMessage) return null;
     const encoded = new TextEncoder().encode(message);
     const out = await sol.provider.signMessage(encoded, "utf8");
     const sigBytes = out instanceof Uint8Array ? out : out?.signature;
-    return sigBytes ? bytesToHex(sigBytes) : null;
+    return sigBytes ? { signature: bytesToHex(sigBytes) } : null;
   }
 
-  if (connector === "bitcoin") {
+  if (wallet.connector === "bitcoin") {
     const unisat = getUnisatProvider();
     if (!unisat?.signMessage) return null;
     const sig = await unisat.signMessage(message);
-    return typeof sig === "string" ? sig : null;
+    return typeof sig === "string" ? { signature: sig } : null;
+  }
+
+  if (wallet.connector === "sui") {
+    const sui = getSuiProvider();
+    if (!sui?.signPersonalMessage) return null;
+    const encoded = new TextEncoder().encode(message);
+    const signed = await sui.signPersonalMessage({ message: encoded });
+    if (!signed?.signature) return null;
+    return { signature: signed.signature, publicKey: wallet.publicKey };
   }
 
   return null;
@@ -341,6 +366,7 @@ export async function authenticateWithWallet(
   });
   const nonceJson = (await nonceRes.json()) as {
     nonce?: string;
+    recipient?: string;
     message?: string;
     error?: string;
   };
@@ -348,13 +374,12 @@ export async function authenticateWithWallet(
     throw new Error(nonceJson.error || "Could not create sign-in challenge.");
   }
 
-  let signature: string | null = null;
+  let signed: { signature: string; publicKey?: string } | null = null;
   try {
-    signature = await signChallengeWithWallet(
-      wallet.connector,
-      wallet.address,
-      nonceJson.message,
-    );
+    signed = await signChallengeWithWallet(wallet, nonceJson.message, {
+      nonceHex: nonceJson.nonce,
+      recipient: nonceJson.recipient || "automa",
+    });
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     if (/reject|cancel|denied/i.test(msg)) {
@@ -363,9 +388,9 @@ export async function authenticateWithWallet(
     throw err;
   }
 
-  if (!signature) {
+  if (!signed?.signature) {
     throw new Error(
-      `${wallet.providerLabel} did not return a verifiable signature. Sign in with MetaMask/EVM or Phantom/Solana (or email & password), then link this address inside the console.`,
+      `${wallet.providerLabel} did not return a verifiable signature. Check that your wallet extension supports message signing.`,
     );
   }
 
@@ -377,8 +402,8 @@ export async function authenticateWithWallet(
       chainId: wallet.chainId,
       address: wallet.address,
       providerLabel: wallet.providerLabel,
-      signature,
-      publicKey: wallet.publicKey,
+      signature: signed.signature,
+      publicKey: signed.publicKey ?? wallet.publicKey,
     }),
   });
   const verifyJson = (await verifyRes.json()) as {

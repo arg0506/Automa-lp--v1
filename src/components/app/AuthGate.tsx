@@ -143,7 +143,7 @@ export function AuthGate({ onAuthenticated }: AuthGateProps) {
             </h1>
             <p className="mt-2.5 text-[13.5px] leading-[1.5] text-[#6B7475] dark:text-[#9CA6A8]">
               {authView === "wallet"
-                ? "Sign in with a verified wallet signature (EVM or Solana) or email & password."
+                ? "Sign in with a verified cryptographic signature across NEAR, EVM, Solana, Bitcoin, or Sui."
                 : "Your wallets, agents, networks, and policies — all in one place."}
             </p>
 
