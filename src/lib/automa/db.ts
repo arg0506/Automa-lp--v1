@@ -28,6 +28,7 @@ CREATE TABLE IF NOT EXISTS sessions (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
+CREATE INDEX IF NOT EXISTS idx_sessions_expires ON sessions(expires_at);
 
 CREATE TABLE IF NOT EXISTS wallets (
   id TEXT PRIMARY KEY,
@@ -170,15 +171,54 @@ CREATE TABLE IF NOT EXISTS webhooks (
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
 CREATE INDEX IF NOT EXISTS idx_webhooks_user ON webhooks(user_id);
+
+CREATE TABLE IF NOT EXISTS wallet_auth_nonces (
+  nonce TEXT PRIMARY KEY,
+  chain_id TEXT NOT NULL,
+  address TEXT NOT NULL,
+  message TEXT NOT NULL,
+  expires_at TEXT NOT NULL,
+  used_at TEXT,
+  created_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_wallet_nonces_addr ON wallet_auth_nonces(chain_id, address);
+CREATE INDEX IF NOT EXISTS idx_wallet_nonces_expires ON wallet_auth_nonces(expires_at);
+
+CREATE TABLE IF NOT EXISTS linked_wallets (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  chain_id TEXT NOT NULL,
+  family TEXT NOT NULL,
+  address TEXT NOT NULL,
+  wallet_provider TEXT NOT NULL,
+  label TEXT NOT NULL,
+  last_balance_raw TEXT NOT NULL DEFAULT '0',
+  last_balance_formatted TEXT NOT NULL DEFAULT '0.00',
+  last_symbol TEXT NOT NULL,
+  explorer_url TEXT,
+  last_synced_at TEXT,
+  created_at TEXT NOT NULL,
+  UNIQUE(user_id, chain_id, address),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+CREATE INDEX IF NOT EXISTS idx_linked_wallets_user ON linked_wallets(user_id);
 `;
 
+const SCHEMA_VERSION = 3;
+
 declare global {
-  var __automaSqliteDb: { path: string; instance: DatabaseSync } | undefined;
+  var __automaSqliteDb:
+    | { path: string; version?: number; instance: DatabaseSync }
+    | undefined;
 }
 
 export function getDb(): DatabaseSync {
   const dbPath = resolveDbPath();
   if (globalThis.__automaSqliteDb && globalThis.__automaSqliteDb.path === dbPath) {
+    if (globalThis.__automaSqliteDb.version !== SCHEMA_VERSION) {
+      globalThis.__automaSqliteDb.instance.exec(SCHEMA_SQL);
+      globalThis.__automaSqliteDb.version = SCHEMA_VERSION;
+    }
     return globalThis.__automaSqliteDb.instance;
   }
 
@@ -197,11 +237,27 @@ export function getDb(): DatabaseSync {
   // Safe additive migration for existing local databases created before custody_type
   try {
     db.exec("ALTER TABLE wallets ADD COLUMN custody_type TEXT NOT NULL DEFAULT 'custodial';");
-  } catch {
-    // Column already exists
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    if (!/duplicate column name/i.test(msg)) {
+      throw err;
+    }
   }
 
-  globalThis.__automaSqliteDb = { path: dbPath, instance: db };
+  // Enforce strict owner-only permissions on the SQLite database file
+  try {
+    if (fs.existsSync(dbPath)) {
+      fs.chmodSync(dbPath, 0o600);
+    }
+  } catch {
+    // Ignore on filesystems that do not support POSIX chmod
+  }
+
+  globalThis.__automaSqliteDb = {
+    path: dbPath,
+    version: SCHEMA_VERSION,
+    instance: db,
+  };
   return db;
 }
 
