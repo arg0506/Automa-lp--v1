@@ -34,6 +34,12 @@ export const nearChainAdapter: ChainAdapter = {
     const normalized = this.normalizeAddress(config, address);
     const network = toNearNetwork(config);
     const state = await fetchOnChainAccountState(normalized, network);
+    let rpcSource = "near-rpc";
+    try {
+      if (config.rpcUrls[0]) rpcSource = new URL(config.rpcUrls[0]).hostname;
+    } catch {
+      rpcSource = "near-rpc";
+    }
     return {
       chainId: config.chainId,
       address: normalized,
@@ -43,7 +49,7 @@ export const nearChainAdapter: ChainAdapter = {
       amountRaw: state.amountYocto,
       amountFormatted: formatUnits(state.amountYocto, asset.decimals, 2, 6),
       exists: state.exists,
-      rpcSource: config.rpcUrls[0] ?? "near-rpc",
+      rpcSource,
       explorerAddressUrl: getExplorerAccountUrl(normalized, network),
     };
   },
