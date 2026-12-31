@@ -201,19 +201,71 @@ function sleep(ms) {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+// Exact silhouette sampled from public/automa-mark-light.png (22×16 -> 8 half-block rows)
+const AUTOMA_LOGO = [
+  "        ▄████▄        ",
+  "      ▄████████       ",
+  "     ▄████▀▀████      ",
+  "    ▄████   ▀████     ",
+  "   ▄███▀ ▄▄███████▄   ",
+  "  █████████▀▀ ▀█████▄ ",
+  " ████████▀      █████ ",
+  " ▀████▀         ▀███▀ ",
+];
+
+function renderLogoLine(lineIdx, shimmerOffset = 0) {
+  const raw = AUTOMA_LOGO[lineIdx] || "";
+  if (!TTY) return raw;
+  let out = "";
+  const len = raw.length;
+  for (let i = 0; i < len; i++) {
+    const ch = raw[i];
+    if (ch === " ") {
+      out += " ";
+    } else {
+      // Smooth diagonal teal -> periwinkle -> dusty plum sheen across the mark
+      const t = Math.max(
+        0,
+        Math.min(1, (i / Math.max(1, len - 1)) * 0.72 + (lineIdx / 7) * 0.28 + shimmerOffset),
+      );
+      out += `${triadColor(t, 1)}${ch}`;
+    }
+  }
+  return `${out}${c.reset}`;
+}
+
 function renderBannerText(cfg, width, phase = 0) {
   const meta = PROVIDERS[cfg.provider] ?? PROVIDERS.anthropic;
   const model = cfg.model || meta.defaultModel;
   const host = cfg.automaUrl.replace(/^https?:\/\//, "");
   const horizon = buildParticleHorizonLines(width, phase);
+  const shimmer = Math.sin(phase * 1.4) * 0.12;
+  const sideBySide = width >= 56;
 
-  const lines = [
+  const infoLines = [
     "",
-    `  ${c.bold}${c.ink}◆  Automa${c.reset}   ${c.slate}open beta · v${VERSION} · 15 networks${c.reset}`,
-    `  ${c.dim}Policy-controlled AI agent treasury, in your terminal.${c.reset}`,
+    `${c.bold}${c.ink}Automa${c.reset}  ${c.slate}open beta · v${VERSION}${c.reset}`,
+    `${c.dim}Policy-controlled AI agent treasury${c.reset}`,
+    `${c.dim}15 networks · 5 chain families${c.reset}`,
     "",
-    `  ${c.slate}model${c.reset}   ${c.indigo}${meta.label}${c.reset} ${c.dim}· ${model} · key ${c.reset}${maskSecret(cfg.apiKey)}`,
-    `  ${c.slate}server${c.reset}  ${c.ink}${host}${c.reset}   ${c.slate}agent${c.reset} ${maskSecret(cfg.agentKey)}`,
+    `${c.slate}model ${c.reset} ${c.indigo}${model}${c.reset} ${c.dim}· key${c.reset} ${maskSecret(cfg.apiKey)}`,
+    `${c.slate}server${c.reset} ${c.ink}${host}${c.reset}`,
+    `${c.slate}agent ${c.reset} ${maskSecret(cfg.agentKey)}`,
+  ];
+
+  const headerLines = sideBySide
+    ? AUTOMA_LOGO.map(
+        (_, i) => `  ${renderLogoLine(i, shimmer)}   ${infoLines[i] || ""}`,
+      )
+    : [
+        ...AUTOMA_LOGO.map((_, i) => `  ${renderLogoLine(i, shimmer)}`),
+        "",
+        ...infoLines.filter(Boolean).map((l) => `  ${l}`),
+      ];
+
+  return [
+    "",
+    ...headerLines,
     "",
     gradientRule(width),
     ...horizon,
@@ -221,7 +273,6 @@ function renderBannerText(cfg, width, phase = 0) {
     `  ${c.dim}ask naturally, or type${c.reset} ${c.plum}/help${c.reset} ${c.dim}·${c.reset} ${c.plum}/config${c.reset} ${c.dim}·${c.reset} ${c.plum}/prices${c.reset} ${c.dim}·${c.reset} ${c.plum}/chains${c.reset}`,
     "",
   ];
-  return lines;
 }
 
 function printBanner(cfg) {
