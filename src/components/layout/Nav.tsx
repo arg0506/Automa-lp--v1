@@ -7,6 +7,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { Menu, X } from "lucide-react";
 import { site, href, homeLink, newTabProps } from "@/content/site";
 import AutomaLogo from "@/components/ui/AutomaLogo";
+import BetaBanner from "@/components/ui/BetaBanner";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 
 export default function Nav() {
@@ -112,20 +113,21 @@ export default function Nav() {
     <header
       className={`fixed inset-x-0 top-0 z-50 border-b transition-colors duration-300 ${headerTone}`}
     >
+      <BetaBanner />
       <nav
         aria-label="Primary"
         className="mx-auto flex h-[68px] max-w-[1280px] items-center justify-between px-6 md:px-10"
       >
         <Link
           href="/"
-          className="group flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em]"
+          className="group flex items-center gap-2.5 text-[17px] font-semibold tracking-[-0.02em]"
         >
           <AutomaLogo
-            size={22}
+            size={32}
             variant={onDark ? "light" : "auto"}
             alt="Automa logo"
             priority
-            className="transition-transform duration-300 group-hover:scale-110"
+            className="transition-transform duration-300 group-hover:scale-105"
           />
           <span>{site.name}</span>
         </Link>
@@ -180,9 +182,18 @@ export default function Nav() {
             whileHover={reduce ? undefined : { y: -1 }}
             whileTap={reduce ? undefined : { scale: 0.97 }}
             transition={{ duration: 0.16 }}
-            className={`rounded-[7px] px-4 py-1.5 text-[13px] font-medium transition-colors duration-150 ${ctaTone}`}
+            className={`inline-flex items-center gap-2 rounded-[7px] px-4 py-1.5 text-[13px] font-medium transition-colors duration-150 ${ctaTone}`}
           >
-            {site.hero.primaryCta}
+            <span>Launch App</span>
+            <span
+              className={`rounded-full px-1.5 py-[1px] text-[9.5px] font-semibold uppercase tracking-[0.06em] ${
+                onDark
+                  ? "bg-[#22292A]/12 text-[#1F2627]"
+                  : "bg-white/18 text-white dark:bg-black/15 dark:text-[#171C1D]"
+              }`}
+            >
+              Beta
+            </span>
           </motion.a>
         </div>
 
@@ -275,9 +286,12 @@ export default function Nav() {
                 <a
                   href={primaryHref}
                   onClick={() => setMenuOpen(false)}
-                  className={`inline-flex flex-1 items-center justify-center rounded-[7px] px-4 py-2.5 text-[13px] font-medium ${ctaTone}`}
+                  className={`inline-flex flex-1 items-center justify-center gap-2 rounded-[7px] px-4 py-2.5 text-[13px] font-medium ${ctaTone}`}
                 >
-                  {site.hero.primaryCta}
+                  <span>Launch App</span>
+                  <span className="rounded-full bg-white/18 px-1.5 py-[1px] text-[9.5px] font-semibold uppercase tracking-[0.06em] dark:bg-black/15">
+                    Beta
+                  </span>
                 </a>
               </div>
             </div>

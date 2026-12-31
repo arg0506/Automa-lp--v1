@@ -40,15 +40,15 @@ export default function Footer() {
           <Reveal className="flex flex-col items-start justify-between gap-8 md:col-span-6">
             <Link
               href={homeLink("#hero", onHome)}
-              className="group inline-flex items-center gap-2 border border-black/[0.14] bg-[#F0F0EF] px-3.5 py-2 text-[14px] font-semibold uppercase tracking-[0.06em] text-[#1D2425] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.28] hover:shadow-[0_10px_24px_-16px_rgba(29,36,37,0.3)] dark:border-white/[0.16] dark:bg-[#171C1D] dark:text-[#F0F0EF] dark:hover:border-white/[0.32]"
+              className="group inline-flex items-center gap-2.5 border border-black/[0.14] bg-[#F0F0EF] px-4 py-2.5 text-[15px] font-semibold uppercase tracking-[0.06em] text-[#1D2425] transition-all duration-200 hover:-translate-y-0.5 hover:border-black/[0.28] hover:shadow-[0_10px_24px_-16px_rgba(29,36,37,0.3)] dark:border-white/[0.16] dark:bg-[#171C1D] dark:text-[#F0F0EF] dark:hover:border-white/[0.32]"
             >
               <AutomaLogo
-                size={18}
+                size={28}
                 variant="auto"
                 alt="Automa logo"
-                className="transition-transform duration-300 group-hover:scale-110"
+                className="transition-transform duration-300 group-hover:scale-105"
               />
-              <span className="font-serif text-[15px] font-medium tracking-[0.08em]">
+              <span className="font-serif text-[17px] font-medium tracking-[0.08em]">
                 {site.footer.wordmark}
               </span>
             </Link>

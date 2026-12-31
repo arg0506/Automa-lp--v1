@@ -5,7 +5,7 @@ export const site = {
     "Automa is building financial infrastructure for the agentic economy, helping autonomous AI agents participate in programmable, on-chain economic activity on NEAR Protocol.",
   links: {
     docs: "/docs",
-    primaryCta: "#vision",
+    primaryCta: "/app",
     github: "https://github.com",
     x: "https://x.com",
     discord: "https://discord.com",
@@ -16,6 +16,7 @@ export const site = {
     { label: "Use Cases", href: "#use-cases" },
     { label: "NEAR", href: "#built-on-near" },
     { label: "Docs", href: "/docs", newTab: true },
+    { label: "Console", href: "/app" },
   ],
   hero: {
     eyebrow: "THE AGENTIC ECONOMY",

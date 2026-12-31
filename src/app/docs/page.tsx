@@ -32,6 +32,7 @@ import DocsSidebar from "@/components/docs/DocsSidebar";
 import { ScrollProgressBar } from "@/components/ui/MotionPrimitives";
 import { DocsStructuredData } from "@/components/seo/StructuredData";
 import AutomaLogo from "@/components/ui/AutomaLogo";
+import BetaBanner from "@/components/ui/BetaBanner";
 import ThemeToggle from "@/components/ui/ThemeToggle";
 import { docs, docGroups, type DocSection } from "@/content/docs";
 import { site } from "@/content/site";
@@ -153,13 +154,14 @@ function SectionBlock({ section }: { section: DocSection }) {
 function DocsTopBar() {
   return (
     <header className="sticky top-0 z-50 border-b border-black/[0.06] bg-[#F0F0EF]/92 backdrop-blur-md dark:border-white/[0.08] dark:bg-[#171C1D]/92">
+      <BetaBanner />
       <div className="mx-auto flex h-[68px] max-w-[1280px] items-center justify-between px-6 md:px-10">
         <div className="flex items-center gap-3">
           <Link
             href="/"
-            className="flex items-center gap-2 text-[15px] font-semibold tracking-[-0.02em] text-[#1D2425] dark:text-[#F0F0EF]"
+            className="flex items-center gap-2.5 text-[17px] font-semibold tracking-[-0.02em] text-[#1D2425] dark:text-[#F0F0EF]"
           >
-            <AutomaLogo size={22} variant="auto" alt="Automa logo" priority />
+            <AutomaLogo size={30} variant="auto" alt="Automa logo" priority />
             <span>{site.name}</span>
           </Link>
           <span className="h-4 w-px bg-black/[0.12] dark:bg-white/[0.14]" aria-hidden="true" />

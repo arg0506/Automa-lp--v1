@@ -208,7 +208,7 @@ export default function Hero() {
     <section
       ref={sectionRef}
       id="hero"
-      className="relative flex flex-col overflow-hidden bg-[#F0F0EF] pt-[68px] text-[#1D2425] dark:bg-[#171C1D] dark:text-[#F0F0EF]"
+      className="relative flex flex-col overflow-hidden bg-[#F0F0EF] pt-[100px] text-[#1D2425] dark:bg-[#171C1D] dark:text-[#F0F0EF]"
     >
       {/* Foreground copy + floating command box always sit above the horizon layer */}
       <motion.div

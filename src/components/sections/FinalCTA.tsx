@@ -39,13 +39,16 @@ export default function FinalCTA() {
           <Reveal delay={0.22}>
             <div className="mt-9 flex flex-wrap items-center justify-center gap-3">
               <motion.a
-                href="#vision"
+                href="/app"
                 whileHover={reduce ? undefined : { y: -2 }}
                 whileTap={reduce ? undefined : { scale: 0.97 }}
                 transition={{ duration: 0.16 }}
-                className="rounded-[8px] bg-[#F0F0EF] px-5 py-2.5 text-[13.5px] font-medium text-[#1F2627] transition-colors hover:bg-white"
+                className="inline-flex items-center gap-2 rounded-[8px] bg-[#F0F0EF] px-5 py-2.5 text-[13.5px] font-medium text-[#1F2627] transition-colors hover:bg-white"
               >
-                {site.finalCta.primaryCta}
+                <span>Launch App</span>
+                <span className="rounded-full bg-[#1F2627]/12 px-1.5 py-[1px] text-[9.5px] font-semibold uppercase tracking-[0.06em] text-[#1F2627]">
+                  Beta
+                </span>
               </motion.a>
               <motion.a
                 href={site.links.docs}

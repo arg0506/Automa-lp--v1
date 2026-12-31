@@ -72,6 +72,9 @@
     scroll-padding-top: 72px;
     background-color: var(--page-bg);
     color: var(--page-ink);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   @media (prefers-reduced-motion: reduce) {
@@ -82,16 +85,51 @@
 
   body {
     overflow-x: hidden;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  button,
+  a,
+  [role="button"] {
+    touch-action: manipulation;
+  }
+
+  /* Quiet refined scrollbars across dashboard & drawers */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: rgba(29, 36, 37, 0.16) transparent;
+  }
+
+  .dark * {
+    scrollbar-color: rgba(240, 240, 239, 0.16) transparent;
+  }
+
+  *::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  *::-webkit-scrollbar-thumb {
+    background-color: rgba(29, 36, 37, 0.16);
+    border-radius: 999px;
+  }
+
+  .dark *::-webkit-scrollbar-thumb {
+    background-color: rgba(240, 240, 239, 0.16);
   }
 
   *:focus-visible {
-    outline: 1.5px solid #22292a;
+    outline: 2px solid rgba(29, 36, 37, 0.35);
     outline-offset: 2px;
   }
 
   .dark *:focus-visible,
   .dark-band *:focus-visible {
-    outline-color: #d6dddd;
+    outline-color: rgba(240, 240, 239, 0.4);
   }
 
   .dark ::selection,
