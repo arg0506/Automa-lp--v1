@@ -40,7 +40,6 @@ export async function POST(request: Request) {
     if (err instanceof AuthError) {
       return Response.json({ error: err.message }, { status: err.status });
     }
-    const msg = err instanceof Error ? err.message : "Registration failed.";
-    return Response.json({ error: msg }, { status: 400 });
+    return Response.json({ error: "Registration failed." }, { status: 400 });
   }
 }

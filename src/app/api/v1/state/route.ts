@@ -12,7 +12,6 @@ export async function GET(request: Request) {
     if (err instanceof AuthError) {
       return Response.json({ error: err.message }, { status: err.status });
     }
-    const message = err instanceof Error ? err.message : "Failed to load state.";
-    return Response.json({ error: message }, { status: 500 });
+    return Response.json({ error: "Failed to load state." }, { status: 500 });
   }
 }

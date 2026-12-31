@@ -65,11 +65,9 @@ export async function POST(request: Request) {
             : 200;
 
     return Response.json(response, { status: statusCode });
-  } catch (err) {
-    const message =
-      err instanceof Error ? err.message : "Malformed payment request.";
+  } catch {
     return Response.json(
-      { error_code: "INVALID_REQUEST", reason: message },
+      { error_code: "INVALID_REQUEST", reason: "Malformed payment request." },
       { status: 400 },
     );
   }
