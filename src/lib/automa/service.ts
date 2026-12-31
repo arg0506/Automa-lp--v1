@@ -231,6 +231,26 @@ function loadUserRequests(db: DatabaseSync, userId: string): PaymentRequestRecor
   return rows.map(mapRequest);
 }
 
+/**
+ * Loads ALL non-rejected payment requests (confirmed spends and active
+ * reservations) without a row limit so rejected request floods can never
+ * evict prior spending history from budget or reservation enforcement.
+ */
+function loadAccountableRequests(
+  db: DatabaseSync,
+  userId: string,
+): PaymentRequestRecord[] {
+  const rows = db
+    .prepare(
+      `SELECT * FROM payment_requests
+       WHERE user_id = ?
+         AND status IN ('awaiting_approval', 'authorized', 'submitted', 'pending_confirmation', 'confirmed')
+       ORDER BY created_at DESC`,
+    )
+    .all(userId) as Record<string, unknown>[];
+  return rows.map(mapRequest);
+}
+
 function toPaymentResponse(
   record: PaymentRequestRecord,
   deduplicated: boolean,
@@ -286,6 +306,7 @@ export function getDashboardSnapshot(user: UserPublic): DashboardSnapshot {
     .all(user.id) as Record<string, unknown>[];
 
   const requests = loadUserRequests(db, user.id);
+  const accountableRequests = loadAccountableRequests(db, user.id);
   const walletRecords = walletRows.map(mapWallet);
   const agentRecords = agentRows.map(mapAgent);
   const policyRecords = policyRows.map(mapPolicy);
@@ -296,12 +317,12 @@ export function getDashboardSnapshot(user: UserPublic): DashboardSnapshot {
   const wallets: WalletView[] = walletRecords.map((w) => {
     const { encryptedPrivateKey: _omit, ...pub } = w;
     void _omit;
-    const reserved = computeWalletReservations(w.id, requests);
+    const reserved = computeWalletReservations(w.id, accountableRequests);
     const total = BigInt(w.lastSyncedBalanceYocto);
     const storage = BigInt(w.lastSyncedStorageYocto);
     const spendable = total > storage + reserved ? total - storage - reserved : ZERO;
     let spent24h = ZERO;
-    for (const r of requests) {
+    for (const r of accountableRequests) {
       if (
         r.walletId === w.id &&
         r.status === "confirmed" &&
@@ -330,7 +351,7 @@ export function getDashboardSnapshot(user: UserPublic): DashboardSnapshot {
     void _omit;
     const pol = policyByAgent.get(a.id);
     const usage = pol
-      ? computeAgentPeriodUsage(a.id, pol.budgetPeriod, requests, now)
+      ? computeAgentPeriodUsage(a.id, pol.budgetPeriod, accountableRequests, now)
       : { spent: ZERO, reserved: ZERO };
     const limit = pol ? BigInt(pol.budgetLimitYocto) : ZERO;
     const remaining =
@@ -1413,7 +1434,7 @@ export async function submitRealPaymentRequest(
     const freshWallet = mapWallet(
       db.prepare("SELECT * FROM wallets WHERE id = ?").get(auth.wallet.id) as Record<string, unknown>,
     );
-    const priorRequests = loadUserRequests(db, freshAgent.userId);
+    const priorRequests = loadAccountableRequests(db, freshAgent.userId);
     const now = new Date();
     const nowIso = now.toISOString();
 
@@ -1435,7 +1456,7 @@ export async function submitRealPaymentRequest(
       now,
     });
 
-    const requestId = input.request_id?.trim() || makeId("req");
+    const requestId = makeId("req");
     const expiresAt =
       input.expires_at?.trim() || new Date(now.getTime() + 4 * 3_600_000).toISOString();
 
@@ -1713,6 +1734,52 @@ export async function decideApproval(
   action: "approve" | "reject",
   note?: string,
 ): Promise<DashboardSnapshot> {
+  if (action === "approve") {
+    const db = getDb();
+    const previewRow = db
+      .prepare(
+        "SELECT wallet_id, status, expires_at, amount_yocto, estimated_fee_yocto FROM payment_requests WHERE request_id = ? AND user_id = ?",
+      )
+      .get(requestId, user.id) as
+      | {
+          wallet_id: string;
+          status: string;
+          expires_at: string;
+          amount_yocto: string;
+          estimated_fee_yocto: string;
+        }
+      | undefined;
+    if (!previewRow) throw new Error("Payment request not found.");
+    if (previewRow.status !== "awaiting_approval") {
+      throw new Error(`Request is "${previewRow.status}", not awaiting_approval.`);
+    }
+    if (Date.parse(previewRow.expires_at) <= Date.now()) {
+      throw new Error("Payment request has expired and cannot be approved.");
+    }
+    const wRow = db
+      .prepare("SELECT * FROM wallets WHERE id = ? AND user_id = ?")
+      .get(previewRow.wallet_id, user.id) as Record<string, unknown> | undefined;
+    if (!wRow) throw new Error("Associated wallet not found.");
+    const w = mapWallet(wRow);
+    const live = await fetchOnChainAccountState(w.accountId, w.network);
+    db.prepare(
+      `UPDATE wallets
+       SET last_synced_balance_yocto = ?, last_synced_storage_yocto = ?,
+           last_synced_at = ?, account_exists_on_chain = ?, updated_at = ?
+       WHERE id = ?`,
+    ).run(
+      live.amountYocto,
+      live.storageReserveYocto,
+      new Date().toISOString(),
+      live.exists ? 1 : 0,
+      new Date().toISOString(),
+      w.id,
+    );
+    if (!live.exists) {
+      throw new Error(`Wallet "${w.accountId}" does not exist on NEAR ${w.network}.`);
+    }
+  }
+
   const prep = runTransaction((db) => {
     const row = db
       .prepare(
@@ -1748,11 +1815,29 @@ export async function decideApproval(
       return { record, wallet: null as WalletRecord | null };
     }
 
+    if (Date.parse(record.expiresAt) <= Date.now()) {
+      throw new Error("Payment request has expired and cannot be approved.");
+    }
+
     const walletRow = db
       .prepare("SELECT * FROM wallets WHERE id = ? AND user_id = ?")
       .get(record.walletId, user.id) as Record<string, unknown> | undefined;
     if (!walletRow) throw new Error("Associated wallet not found.");
     const wallet = mapWallet(walletRow);
+
+    const otherActive = loadAccountableRequests(db, user.id).filter(
+      (r) => r.requestId !== record.requestId,
+    );
+    const otherReserved = computeWalletReservations(wallet.id, otherActive);
+    const total = BigInt(wallet.lastSyncedBalanceYocto);
+    const storage = BigInt(wallet.lastSyncedStorageYocto);
+    const spendable = total > storage + otherReserved ? total - storage - otherReserved : ZERO;
+    const needed = BigInt(record.amountYocto) + BigInt(record.estimatedFeeYocto);
+    if (needed > spendable) {
+      throw new Error(
+        `Insufficient live spendable balance to approve: need ${formatNear(needed, 5)} NEAR, have ${formatNear(spendable, 5)} NEAR.`,
+      );
+    }
 
     const updatedChecks = record.policyChecks.map((c) =>
       c.status === "review"
@@ -1879,6 +1964,7 @@ export async function executeOwnerChatPayment(
     recipient: string;
     amountNear: string;
     purpose: string;
+    idempotencyKey?: string;
   },
 ): Promise<{ snapshot: DashboardSnapshot; request: PaymentRequestRecord }> {
   const recipient = input.recipient.trim().toLowerCase();
@@ -1925,10 +2011,23 @@ export async function executeOwnerChatPayment(
     );
   }
 
-  // Ensure an owner-chat agent record exists (scoped to audit trail, without bypassing checks)
-  const record = runTransaction((txDb) => {
+  const idemKey = input.idempotencyKey?.trim().slice(0, 128) || makeId("chat");
+
+  // Ensure a dedicated owner-chat agent record exists (never misattribute to an autonomous agent)
+  const txResult = runTransaction((txDb) => {
+    const dupRow = txDb
+      .prepare(
+        "SELECT * FROM payment_requests WHERE user_id = ? AND idempotency_key = ?",
+      )
+      .get(user.id, idemKey) as Record<string, unknown> | undefined;
+    if (dupRow) {
+      return { record: mapRequest(dupRow), deduplicated: true };
+    }
+
     const existingAgent = txDb
-      .prepare("SELECT id, slug FROM agents WHERE user_id = ? AND wallet_id = ? LIMIT 1")
+      .prepare(
+        "SELECT id, slug FROM agents WHERE user_id = ? AND wallet_id = ? AND (slug = 'owner-chat' OR slug LIKE 'owner-chat-%') LIMIT 1",
+      )
       .get(user.id, wallet.id) as { id: string; slug: string } | undefined;
 
     let agentId = existingAgent?.id ?? "";
@@ -1962,7 +2061,7 @@ export async function executeOwnerChatPayment(
         );
     }
 
-    const priorRequests = loadUserRequests(txDb, user.id);
+    const priorRequests = loadAccountableRequests(txDb, user.id);
     const reserved = computeWalletReservations(wallet.id, priorRequests);
     const total = BigInt(live.amountYocto);
     const storage = BigInt(live.storageReserveYocto);
@@ -1978,7 +2077,7 @@ export async function executeOwnerChatPayment(
     const rec: PaymentRequestRecord = {
       requestId: reqId,
       userId: user.id,
-      idempotencyKey: makeId("chat"),
+      idempotencyKey: idemKey,
       agentId,
       agentSlug,
       walletId: wallet.id,
@@ -2056,10 +2155,17 @@ export async function executeOwnerChatPayment(
       `AI Chat transfer confirmed: ${rec.amountNear} NEAR → ${rec.recipient} (${wallet.accountId}).`,
     );
 
-    return rec;
+    return { record: rec, deduplicated: false };
   });
 
-  const finalized = await executeOnChainBroadcast(record, {
+  if (txResult.deduplicated) {
+    return {
+      snapshot: getDashboardSnapshot(user),
+      request: txResult.record,
+    };
+  }
+
+  const finalized = await executeOnChainBroadcast(txResult.record, {
     ...wallet,
     lastSyncedBalanceYocto: live.amountYocto,
     lastSyncedStorageYocto: live.storageReserveYocto,
