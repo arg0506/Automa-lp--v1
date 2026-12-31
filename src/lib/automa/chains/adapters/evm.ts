@@ -129,7 +129,7 @@ export const evmChainAdapter: ChainAdapter = {
       assetSymbol: config.nativeSymbol,
       decimals: config.nativeDecimals,
       estimatedFeeRaw: bufferedFee.toString(),
-      estimatedFeeFormatted: formatUnits(bufferedFee, config.nativeDecimals, 4, 8),
+      estimatedFeeFormatted: formatUnits(bufferedFee, config.nativeDecimals, 4, 10),
       note: asset.isNative
         ? "Live eth_gasPrice × 21,000 gas (1.25× buffer)."
         : `Live eth_gasPrice × 65,000 gas for ERC-20 ${asset.symbol} (paid in ${config.nativeSymbol}).`,

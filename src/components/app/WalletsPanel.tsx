@@ -374,6 +374,7 @@ export function WalletsPanel({
                     type="button"
                     disabled={busy}
                     onClick={() => handleDisconnect(w.id)}
+                    aria-label={`Disconnect wallet ${w.name}`}
                     className="inline-flex items-center gap-1 rounded-full border border-[#9B4E56]/30 p-2 text-[12px] font-medium text-[#873B43] hover:bg-[#9B4E56]/10 dark:text-[#EBB0B7]"
                     title="Disconnect wallet"
                   >
@@ -478,6 +479,7 @@ export function WalletsPanel({
                     type="button"
                     disabled={busy}
                     onClick={() => void handleDeleteLinked(lw.id)}
+                    aria-label={`Remove linked wallet ${lw.label}`}
                     title="Remove linked wallet"
                     className="rounded-full border border-[#9B4E56]/30 p-1.5 text-[#873B43] hover:bg-[#9B4E56]/10 dark:text-[#EBB0B7]"
                   >

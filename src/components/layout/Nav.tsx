@@ -178,6 +178,7 @@ export default function Nav() {
           <ThemeToggle onDark={onDark} />
           <motion.a
             href={primaryHref}
+            data-gsap="magnetic"
             whileHover={reduce ? undefined : { y: -1 }}
             whileTap={reduce ? undefined : { scale: 0.97 }}
             transition={{ duration: 0.16 }}
