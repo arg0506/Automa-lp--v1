@@ -9,6 +9,7 @@ interface PoliciesPanelProps {
   agents: AgentView[];
   policies: PolicyView[];
   busy: boolean;
+  initialAgentId?: string;
   onSavePolicy: (
     agentId: string,
     payload: {
@@ -226,13 +227,18 @@ export function PoliciesPanel({
   agents,
   policies,
   busy,
+  initialAgentId,
   onSavePolicy,
 }: PoliciesPanelProps) {
   const [selectedAgentId, setSelectedAgentId] = useState(
-    agents[0]?.id ?? policies[0]?.agentId ?? "",
+    initialAgentId || agents[0]?.id || policies[0]?.agentId || "",
   );
+  const effectiveAgentId =
+    initialAgentId && policies.some((p) => p.agentId === initialAgentId)
+      ? initialAgentId
+      : selectedAgentId;
   const selectedPolicy =
-    policies.find((p) => p.agentId === selectedAgentId) ?? policies[0];
+    policies.find((p) => p.agentId === effectiveAgentId) ?? policies[0];
   const selectedAgent = agents.find((a) => a.id === selectedPolicy?.agentId);
 
   return (

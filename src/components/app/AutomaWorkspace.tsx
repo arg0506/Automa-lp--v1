@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { AnimatePresence, motion } from "framer-motion";
@@ -30,6 +30,7 @@ import type {
   PaymentStatus,
 } from "@/lib/automa/types";
 import { AuthGate } from "./AuthGate";
+import { ChainsPanel } from "./ChainsPanel";
 import { ChatPanel } from "./ChatPanel";
 import { ConnectWalletModal } from "./ConnectWalletModal";
 import { PoliciesPanel } from "./PoliciesPanel";
@@ -43,14 +44,23 @@ import {
 } from "./StatusBadge";
 import { WalletsPanel } from "./WalletsPanel";
 import { WebhooksPanel } from "./WebhooksPanel";
+import { useDialogA11y } from "./useDialogA11y";
 
-type TabId = "overview" | "chat" | "wallets" | "agents" | "activity" | "developers";
+type TabId =
+  | "overview"
+  | "chat"
+  | "wallets"
+  | "agents"
+  | "networks"
+  | "activity"
+  | "developers";
 
 const NAV_TABS: { id: TabId; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "chat", label: "Chat" },
   { id: "wallets", label: "Wallets" },
   { id: "agents", label: "Agents" },
+  { id: "networks", label: "Networks" },
   { id: "activity", label: "Activity" },
   { id: "developers", label: "Developers" },
 ];
@@ -58,6 +68,7 @@ const NAV_TABS: { id: TabId; label: string }[] = [
 export function AutomaWorkspace() {
   const [tab, setTab] = useState<TabId>("overview");
   const [agentSub, setAgentSub] = useState<"list" | "policies">("list");
+  const [selectedPolicyAgentId, setSelectedPolicyAgentId] = useState<string | undefined>(undefined);
   const [activitySub, setActivitySub] = useState<"payments" | "audit">("payments");
   const [devSub, setDevSub] = useState<"api" | "services" | "webhooks">("api");
   const [statusFilter, setStatusFilter] = useState<PaymentStatus | "all">("all");
@@ -68,6 +79,7 @@ export function AutomaWorkspace() {
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [connectWalletOpen, setConnectWalletOpen] = useState(false);
+  const [linkedRefreshKey, setLinkedRefreshKey] = useState(0);
   const [rotatedKeyModal, setRotatedKeyModal] = useState<{
     agentSlug: string;
     key: string;
@@ -83,10 +95,27 @@ export function AutomaWorkspace() {
   const [svcPrice, setSvcPrice] = useState("0.05");
   const [copiedCurl, setCopiedCurl] = useState(false);
 
+  const toastTimerRef = useRef<number | null>(null);
+  const rotatedKeyModalRef = useDialogA11y<HTMLDivElement>(
+    Boolean(rotatedKeyModal),
+    () => setRotatedKeyModal(null),
+  );
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
+
   const showToast = useCallback(
     (message: string, tone: "ok" | "error" = "ok") => {
       setToast({ message, tone });
-      setTimeout(() => {
+      if (toastTimerRef.current !== null) {
+        window.clearTimeout(toastTimerRef.current);
+      }
+      toastTimerRef.current = window.setTimeout(() => {
         setToast((cur) => (cur?.message === message ? null : cur));
       }, 4000);
     },
@@ -131,48 +160,18 @@ export function AutomaWorkspace() {
     };
   }, [showToast]);
 
-  // Handle wallet redirect callback (?account_id=...&wallet_network=...)
+  // Refuse unauthenticated query-param auto-connect (CSRF protection); clean URL cleanly.
   useEffect(() => {
-    if (!snapshot) return;
+    if (!authChecked) return;
     const params = new URLSearchParams(window.location.search);
-    const returnedAccount = params.get("account_id");
-    const returnedNetwork =
-      params.get("wallet_network") === "mainnet" ? "mainnet" : "testnet";
-    const returnedPubKey = params.get("public_key") || undefined;
-    if (!returnedAccount) return;
-
-    window.history.replaceState({}, "", window.location.pathname);
-    (async () => {
-      try {
-        const res = await fetch("/api/v1/wallets", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            action: "connect",
-            accountId: returnedAccount,
-            name: returnedAccount,
-            network: returnedNetwork,
-            publicKey: returnedPubKey,
-          }),
-        });
-        const json = (await res.json()) as {
-          snapshot?: DashboardSnapshot;
-          error?: string;
-        };
-        if (!res.ok || !json.snapshot) {
-          throw new Error(json.error || "Could not connect wallet.");
-        }
-        setSnapshot(json.snapshot);
-        setTab("wallets");
-        showToast(`Connected ${returnedAccount} from Meteor Wallet.`);
-      } catch (err) {
-        showToast(
-          err instanceof Error ? err.message : "Wallet callback failed.",
-          "error",
-        );
-      }
-    })();
-  }, [snapshot, showToast]);
+    if (params.has("account_id") || params.has("public_key")) {
+      window.history.replaceState({}, "", window.location.pathname);
+      showToast(
+        "Use Connect Wallet inside the console to link a NEAR account safely.",
+        "error",
+      );
+    }
+  }, [authChecked, showToast]);
 
   const handleLogout = async () => {
     await fetch("/api/v1/auth/logout", { method: "POST" });
@@ -447,7 +446,7 @@ export function AutomaWorkspace() {
   }'`;
 
   return (
-    <div className="flex min-h-screen flex-col bg-[#F5F5F3] text-[#1D2425] dark:bg-[#151A1B] dark:text-[#F0F0EF]">
+    <div className="automa-app-bg flex min-h-screen flex-col bg-[#F5F5F3] text-[#1D2425] dark:bg-[#151A1B] dark:text-[#F0F0EF]">
       {/* Sticky Beta Banner + Quiet Minimal Top Nav */}
       <div className="sticky top-0 z-40">
         <BetaBanner />
@@ -495,7 +494,7 @@ export function AutomaWorkspace() {
                       <motion.span
                         layoutId="console-nav-indicator"
                         transition={{ type: "spring", stiffness: 400, damping: 34 }}
-                        className="absolute inset-x-0 -bottom-[1px] h-[1.5px] rounded-full bg-[#1D2425] dark:bg-[#F0F0EF]"
+                        className="absolute inset-x-0 -bottom-[1px] h-[2px] rounded-full bg-gradient-to-r from-[#68A8A0] via-[#8FA4DC] to-[#E5B7D5]"
                       />
                     )}
                   </button>
@@ -533,6 +532,7 @@ export function AutomaWorkspace() {
               <button
                 type="button"
                 onClick={handleLogout}
+                aria-label="Sign out"
                 title={`Sign out (${snapshot.user.email})`}
                 className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.1] bg-white p-2 text-[12.5px] font-medium text-[#1D2425] transition-colors hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#1E2426] dark:text-[#F0F0EF] dark:hover:bg-white/[0.08]"
               >
@@ -561,7 +561,7 @@ export function AutomaWorkspace() {
       </div>
 
       {/* Main Content — no footer in app */}
-      <main className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-7 pb-10 sm:px-6 md:px-10 md:pt-11">
+      <main id="main" className="mx-auto w-full max-w-[1160px] flex-1 px-4 pt-7 pb-10 sm:px-6 md:px-10 md:pt-11">
         <AnimatePresence mode="wait">
           <motion.div
             key={tab}
@@ -573,6 +573,7 @@ export function AutomaWorkspace() {
             {/* OVERVIEW — Ultra-clean Private Wealth Treasury with Coins Asset */}
             {tab === "overview" && (
               <div className="space-y-12 md:space-y-14">
+                <h1 className="sr-only">Automa Console Overview</h1>
                 {/* Sculptural Treasury Hero Card */}
                 <section className="relative overflow-hidden rounded-[24px] border border-black/[0.06] bg-gradient-to-br from-[#FFFFFF] via-[#F2F6FA] to-[#DCE8F5] shadow-[0_28px_70px_-34px_rgba(29,36,37,0.18)] dark:border-white/[0.08] dark:from-[#1A2125] dark:via-[#171E22] dark:to-[#13191D]">
                   {/* Right-edge bespoke stacked platinum coin artwork */}
@@ -593,14 +594,14 @@ export function AutomaWorkspace() {
 
                   <div className="relative z-10 flex min-h-[250px] max-w-[600px] flex-col justify-between p-7 sm:min-h-[296px] sm:p-11 md:p-12">
                     <div>
-                      <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-[#6B7475] dark:text-[#9CA6A8]">
+                      <div className="inline-flex items-center gap-2 rounded-full border border-[#68A8A0]/25 bg-[#68A8A0]/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-[#1E564F] dark:border-[#68A8A0]/30 dark:bg-[#68A8A0]/12 dark:text-[#A4DDD6]">
                         <span
                           aria-hidden="true"
-                          className="animate-breathe h-1.5 w-1.5 rounded-full bg-[#68A8A0]"
+                          className="animate-breathe h-1.5 w-1.5 rounded-full bg-[#4A9E94]"
                         />
                         {snapshot.config.mainnetEnabled
-                          ? "NEAR Mainnet & Testnet"
-                          : "NEAR Testnet Treasury"}
+                          ? "Multi-Chain Treasury · Mainnet Live"
+                          : "Multi-Chain Treasury · 15 Networks"}
                       </div>
 
                       <div className="mt-5 font-serif text-[clamp(3rem,5.4vw,4.3rem)] font-normal tabular-nums leading-[1.0] tracking-[-0.03em]">
@@ -638,7 +639,7 @@ export function AutomaWorkspace() {
                       <button
                         type="button"
                         onClick={() => setTab("chat")}
-                        className="rounded-full bg-[#1D2425] px-5 py-2.5 text-[13px] font-medium text-[#F5F5F3] transition-colors hover:bg-[#0F1314] dark:bg-[#F0F0EF] dark:text-[#151A1B] dark:hover:bg-white"
+                        className="rounded-full bg-gradient-to-r from-[#173634] via-[#1F2F42] to-[#36263A] px-5 py-2.5 text-[13px] font-medium text-[#F7F9F9] shadow-[0_10px_24px_-12px_rgba(31,47,66,0.55)] transition-all hover:brightness-110 active:scale-[0.985] dark:from-[#9DD1CA] dark:via-[#B8C7F0] dark:to-[#ECCBE0] dark:text-[#111617]"
                       >
                         Ask AI to send
                       </button>
@@ -648,6 +649,13 @@ export function AutomaWorkspace() {
                         className="rounded-full border border-black/[0.12] bg-white/80 px-5 py-2.5 text-[13px] font-medium text-[#1D2425] backdrop-blur-sm transition-colors hover:bg-white dark:border-white/[0.16] dark:bg-white/[0.06] dark:text-[#F0F0EF] dark:hover:bg-white/[0.12]"
                       >
                         {snapshot.wallets.length === 0 ? "Connect wallet" : "Add wallet"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setTab("networks")}
+                        className="rounded-full px-3.5 py-2.5 text-[12.5px] font-medium text-[#4E5657] transition-colors hover:text-[#1D2425] dark:text-[#B4BCBE] dark:hover:text-white"
+                      >
+                        15 networks →
                       </button>
                     </div>
                   </div>
@@ -665,7 +673,8 @@ export function AutomaWorkspace() {
                       imageClass:
                         "object-cover object-right opacity-90 [mask-image:linear-gradient(to_right,transparent_0%,black_34%,black_100%)] dark:opacity-40 dark:brightness-[0.8]",
                       surface:
-                        "from-[#F7F8FA] via-[#EEF0F3] to-[#E3E6EB] dark:from-[#1D2324] dark:via-[#192021] dark:to-[#151A1B]",
+                        "from-[#F6F9FD] via-[#EEF3FA] to-[#E0EAF7] dark:from-[#1B232B] dark:via-[#182027] dark:to-[#141A20]",
+                      accentBorder: "border-[#8FA4DC]/22 dark:border-[#8FA4DC]/20",
                       onClick: () => setTab("wallets"),
                     },
                     {
@@ -677,7 +686,8 @@ export function AutomaWorkspace() {
                       imageClass:
                         "object-contain object-right opacity-90 mix-blend-multiply dark:opacity-60 dark:mix-blend-screen dark:invert-[0.92]",
                       surface:
-                        "from-[#FFFFFF] via-[#F7F7F6] to-[#EFEFED] dark:from-[#1D2324] dark:via-[#192021] dark:to-[#151A1B]",
+                        "from-[#F5FAF9] via-[#ECF5F4] to-[#E0EFEC] dark:from-[#182524] dark:via-[#162020] dark:to-[#131B1B]",
+                      accentBorder: "border-[#68A8A0]/25 dark:border-[#68A8A0]/22",
                       onClick: () => {
                         setAgentSub("list");
                         setTab("agents");
@@ -692,7 +702,8 @@ export function AutomaWorkspace() {
                       imageClass:
                         "object-cover object-[center_42%] opacity-90 [mask-image:linear-gradient(to_right,transparent_0%,black_38%,black_100%)] dark:opacity-40 dark:brightness-[0.8]",
                       surface:
-                        "from-[#FFFFFF] via-[#F5F5F3] to-[#EAEAE7] dark:from-[#1D2324] dark:via-[#192021] dark:to-[#151A1B]",
+                        "from-[#FDF7FA] via-[#F7EEF3] to-[#EFE2EA] dark:from-[#261D24] dark:via-[#201920] dark:to-[#1A151B]",
+                      accentBorder: "border-[#C27DAE]/25 dark:border-[#E5B7D5]/20",
                       onClick: () => setTab("activity"),
                     },
                   ].map((item) => (
@@ -700,7 +711,7 @@ export function AutomaWorkspace() {
                       key={item.idx}
                       type="button"
                       onClick={item.onClick}
-                      className={`group relative flex min-h-[142px] flex-col justify-between overflow-hidden rounded-[20px] border border-black/[0.06] bg-gradient-to-br ${item.surface} p-6 text-left shadow-[0_18px_40px_-28px_rgba(29,36,37,0.16)] transition-all hover:-translate-y-0.5 hover:border-black/[0.14] dark:border-white/[0.08] dark:hover:border-white/[0.18]`}
+                      className={`group relative flex min-h-[142px] flex-col justify-between overflow-hidden rounded-[20px] border ${item.accentBorder} bg-gradient-to-br ${item.surface} p-6 text-left shadow-[0_18px_40px_-28px_rgba(29,36,37,0.16)] transition-all hover:-translate-y-0.5 hover:border-black/[0.16] dark:hover:border-white/[0.2]`}
                     >
                       <div
                         aria-hidden="true"
@@ -728,6 +739,37 @@ export function AutomaWorkspace() {
                       </div>
                     </button>
                   ))}
+                </section>
+
+                {/* Multi-Chain Coverage Strip */}
+                <section className="flex flex-wrap items-center justify-between gap-4 border-y border-black/[0.07] py-5 dark:border-white/[0.08]">
+                  <div className="flex flex-wrap items-center gap-2">
+                    {[
+                      { label: "NEAR", dot: "bg-[#68A8A0]", note: "Signing Live" },
+                      { label: "EVM · 7", dot: "bg-[#627EEA]", note: "Base · ETH · Arb · OP · POL" },
+                      { label: "Solana · 2", dot: "bg-[#9945FF]", note: "Read + MPC" },
+                      { label: "Bitcoin · 2", dot: "bg-[#F7931A]", note: "UTXO + MPC" },
+                      { label: "Sui · 2", dot: "bg-[#4DA2FF]", note: "Move + MPC" },
+                    ].map((fam) => (
+                      <button
+                        key={fam.label}
+                        type="button"
+                        onClick={() => setTab("networks")}
+                        title={fam.note}
+                        className="inline-flex items-center gap-2 rounded-full border border-black/[0.08] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#2E3637] transition-all hover:-translate-y-px hover:border-black/[0.2] dark:border-white/[0.1] dark:bg-[#1B2224] dark:text-[#DCE2E2] dark:hover:border-white/[0.22]"
+                      >
+                        <span className={`h-2 w-2 rounded-full ${fam.dot}`} />
+                        {fam.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setTab("networks")}
+                    className="text-[12.5px] font-medium text-[#5C6566] transition-colors hover:text-[#1D2425] dark:text-[#9CA6A8] dark:hover:text-white"
+                  >
+                    Inspect balances, USD caps &amp; MPC →
+                  </button>
                 </section>
 
                 {/* Quiet Alerts (only shown if actionable) */}
@@ -834,7 +876,9 @@ export function AutomaWorkspace() {
             {tab === "wallets" && (
               <WalletsPanel
                 wallets={snapshot.wallets}
+                refreshKey={linkedRefreshKey}
                 onConnectClick={() => setConnectWalletOpen(true)}
+                onOpenNetworks={() => setTab("networks")}
                 onUpdated={setSnapshot}
                 onToast={showToast}
               />
@@ -968,7 +1012,10 @@ export function AutomaWorkspace() {
                               <div className="flex flex-wrap items-center gap-2 md:justify-end">
                                 <button
                                   type="button"
-                                  onClick={() => setAgentSub("policies")}
+                                  onClick={() => {
+                                    setSelectedPolicyAgentId(a.id);
+                                    setAgentSub("policies");
+                                  }}
                                   className="inline-flex items-center gap-1 rounded-full border border-black/[0.12] px-3 py-1.5 text-[12px] font-medium hover:bg-black/[0.03] dark:border-white/[0.14]"
                                 >
                                   <SlidersHorizontal className="h-3 w-3" /> Policy
@@ -1003,6 +1050,7 @@ export function AutomaWorkspace() {
                                       }
                                       className="rounded-full border border-black/[0.12] p-1.5 hover:bg-black/[0.03] dark:border-white/[0.14]"
                                       title="Rotate API key"
+                                      aria-label={`Rotate API key for ${a.name}`}
                                     >
                                       <KeyRound className="h-3.5 w-3.5" />
                                     </button>
@@ -1012,6 +1060,7 @@ export function AutomaWorkspace() {
                                       onClick={() => handleAgentAction(a.id, a.slug, "revoke")}
                                       className="rounded-full border border-[#9B4E56]/30 p-1.5 text-[#873B43] hover:bg-[#9B4E56]/10 dark:text-[#EBB0B7]"
                                       title="Revoke agent"
+                                      aria-label={`Revoke agent ${a.name}`}
                                     >
                                       <Trash2 className="h-3.5 w-3.5" />
                                     </button>
@@ -1029,9 +1078,44 @@ export function AutomaWorkspace() {
                     agents={snapshot.agents}
                     policies={snapshot.policies}
                     busy={busy}
+                    initialAgentId={selectedPolicyAgentId}
                     onSavePolicy={handleSavePolicy}
                   />
                 )}
+              </div>
+            )}
+
+            {/* NETWORKS — Multi-Chain Hub (15 networks, 5 families, Oracle, Budget, MPC) */}
+            {tab === "networks" && (
+              <div className="space-y-8">
+                <section className="relative overflow-hidden rounded-[24px] border border-white/[0.08] bg-[#151A1B] text-[#F0F0EF] shadow-[0_28px_70px_-32px_rgba(18,26,27,0.52)]">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-y-0 right-0 w-[72%] overflow-hidden opacity-45 sm:w-[62%] sm:opacity-100"
+                  >
+                    <Image
+                      src="/automa-premium-nodes.jpg"
+                      alt=""
+                      fill
+                      unoptimized
+                      sizes="(max-width: 1160px) 66vw, 720px"
+                      className="object-cover object-right [mask-image:linear-gradient(to_right,transparent_0%,black_28%,black_100%)]"
+                    />
+                  </div>
+                  <div className="relative z-10 max-w-[540px] p-7 sm:p-10">
+                    <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-[#9DA8AA]">
+                      <span className="h-1.5 w-1.5 rounded-full bg-[#68A8A0]" />
+                      15 Networks · 5 Families · CAIP-2 / CAIP-19
+                    </div>
+                    <h1 className="mt-3 font-serif text-[clamp(2.1rem,3.8vw,3rem)] font-normal leading-[1.06] tracking-[-0.025em]">
+                      Networks
+                    </h1>
+                    <p className="mt-2 text-[14.5px] leading-[1.55] text-[#B4BCBE]">
+                      Live RPC balance &amp; finality verification across NEAR, EVM, Solana, Bitcoin, and Sui — with fail-closed USD policy checks and NEAR Chain Signatures MPC prep.
+                    </p>
+                  </div>
+                </section>
+                <ChainsPanel onToast={showToast} />
               </div>
             )}
 
@@ -1269,13 +1353,13 @@ export function AutomaWorkspace() {
                     <div className="max-w-[490px]">
                       <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-[#9DA8AA]">
                         <span className="h-1.5 w-1.5 rounded-full bg-[#68A8A0]" />
-                        Developer Rails · REST + HMAC
+                        Developer Rails · Multi-Chain REST + HMAC
                       </div>
                       <h1 className="mt-3 font-serif text-[clamp(2rem,3.6vw,2.9rem)] font-normal leading-[1.06] tracking-[-0.025em]">
                         Developers
                       </h1>
                       <p className="mt-2 text-[14px] leading-[1.55] text-[#B4BCBE]">
-                        Programmable agent payment endpoints, verified service directory, and signed webhook delivery.
+                        Programmable agent payment endpoints, verified service directory, and signed webhook delivery across 5 chain families.
                       </p>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
@@ -1461,8 +1545,10 @@ export function AutomaWorkspace() {
       <ConnectWalletModal
         open={connectWalletOpen}
         mainnetEnabled={snapshot.config.mainnetEnabled}
+        purpose="connect"
         onClose={() => setConnectWalletOpen(false)}
         onUpdated={setSnapshot}
+        onLinked={() => setLinkedRefreshKey((k) => k + 1)}
         onToast={showToast}
       />
 
@@ -1477,7 +1563,11 @@ export function AutomaWorkspace() {
               className="fixed inset-0 z-50 bg-black/40 backdrop-blur-[4px]"
             />
             <motion.div
+              ref={rotatedKeyModalRef}
+              tabIndex={-1}
               role="dialog"
+              aria-modal="true"
+              aria-label="Rotated API key"
               initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
               exit={{ opacity: 0, scale: 0.96, y: 10 }}
@@ -1491,6 +1581,7 @@ export function AutomaWorkspace() {
                 <button
                   type="button"
                   onClick={() => setRotatedKeyModal(null)}
+                  aria-label="Close rotated key modal"
                   className="flex h-8 w-8 items-center justify-center rounded-full bg-white/[0.08] text-[#B4BCBE] transition-colors hover:bg-white/[0.14] hover:text-white"
                 >
                   <X className="h-4 w-4" />
@@ -1507,8 +1598,12 @@ export function AutomaWorkspace() {
               <button
                 type="button"
                 onClick={async () => {
-                  await navigator.clipboard.writeText(rotatedKeyModal.key);
-                  showToast("Copied rotated key.");
+                  try {
+                    await navigator.clipboard.writeText(rotatedKeyModal.key);
+                    showToast("Copied rotated key.");
+                  } catch {
+                    showToast("Clipboard unavailable — copy manually.", "error");
+                  }
                   setRotatedKeyModal(null);
                 }}
                 className="mt-5 w-full rounded-full bg-[#F5F5F4] py-2.5 text-[13px] font-medium text-[#0E1012] transition-all hover:bg-white active:scale-[0.98]"
@@ -1523,6 +1618,8 @@ export function AutomaWorkspace() {
       <AnimatePresence>
         {toast && (
           <motion.div
+            role="status"
+            aria-live="polite"
             initial={{ opacity: 0, y: 12, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 8, scale: 0.97 }}
