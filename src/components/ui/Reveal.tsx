@@ -1,6 +1,7 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
+import { useEffect, useRef } from "react";
+import { GSAP_EASE, getGsap, prefersReducedMotion } from "@/lib/gsap";
 import { cn } from "@/lib/cn";
 
 interface RevealProps {
@@ -14,27 +15,44 @@ interface RevealProps {
 export function Reveal({
   children,
   delay = 0,
-  duration = 0.6,
+  duration = 0.72,
   yOffset = 24,
   className,
 }: RevealProps) {
-  const reduce = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || prefersReducedMotion()) return;
+    const { gsap } = getGsap();
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el,
+        { opacity: 0, y: yOffset },
+        {
+          opacity: 1,
+          y: 0,
+          duration,
+          delay,
+          ease: GSAP_EASE.editorial,
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: el,
+            start: "top 92%",
+            once: true,
+          },
+        },
+      );
+    }, el);
+
+    return () => ctx.revert();
+  }, [delay, duration, yOffset]);
 
   return (
-    <motion.div
-      data-reveal
-      className={cn(className)}
-      initial={reduce ? { opacity: 1, y: 0 } : { opacity: 0, y: yOffset }}
-      whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: "some" }}
-      transition={{
-        duration,
-        delay,
-        ease: [0.22, 1, 0.36, 1],
-      }}
-    >
+    <div ref={ref} data-reveal className={cn("will-change-transform", className)}>
       {children}
-    </motion.div>
+    </div>
   );
 }
 

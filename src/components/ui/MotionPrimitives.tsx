@@ -1,41 +1,45 @@
 "use client";
 
-import { useRef, useState, type MouseEvent, type ReactNode } from "react";
-import {
-  motion,
-  useReducedMotion,
-  useScroll,
-  useSpring,
-  useTransform,
-} from "framer-motion";
+import { useEffect, useRef, type MouseEvent, type ReactNode } from "react";
+import { GSAP_EASE, getGsap, prefersReducedMotion } from "@/lib/gsap";
 import { cn } from "@/lib/cn";
 
-const EASE = [0.22, 1, 0.36, 1] as const;
-
-/** Thin top-edge gradient progress bar tied to page scroll depth. */
+/** Thin top-edge gradient progress bar scrubbed directly by GSAP ScrollTrigger. */
 export function ScrollProgressBar() {
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll();
-  const scaleX = useSpring(scrollYProgress, {
-    stiffness: 180,
-    damping: 32,
-    restDelta: 0.001,
-  });
+  const barRef = useRef<HTMLDivElement>(null);
 
-  if (reduce) return null;
+  useEffect(() => {
+    const el = barRef.current;
+    if (!el || prefersReducedMotion()) return;
+    const { gsap } = getGsap();
+
+    const ctx = gsap.context(() => {
+      gsap.set(el, { scaleX: 0, transformOrigin: "0% 50%" });
+      gsap.to(el, {
+        scaleX: 1,
+        ease: "none",
+        scrollTrigger: {
+          trigger: document.documentElement,
+          start: "top top",
+          end: "bottom bottom",
+          scrub: 0.25,
+        },
+      });
+    }, el);
+
+    return () => ctx.revert();
+  }, []);
 
   return (
-    <motion.div
+    <div
+      ref={barRef}
       aria-hidden="true"
-      style={{ scaleX, transformOrigin: "0% 50%" }}
-      className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[2px] bg-gradient-to-r from-[#68A8A0] via-[#8FA4DC] to-[#E5B7D5]"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[70] h-[2px] origin-left scale-x-0 bg-gradient-to-r from-[#68A8A0] via-[#8FA4DC] to-[#E5B7D5] will-change-transform"
     />
   );
 }
 
-/** Masked baseline-slide reveal for multi-line display headings.
- * Observes the outer non-transformed box so overflow-hidden never prevents whileInView from firing.
- */
+/** Masked baseline-slide reveal for multi-line display headings powered by GSAP. */
 export function TextLineReveal({
   lines,
   className,
@@ -45,53 +49,56 @@ export function TextLineReveal({
   className?: string;
   delay?: number;
 }) {
-  const reduce = useReducedMotion();
+  const wrapperRef = useRef<HTMLSpanElement>(null);
 
-  if (reduce) {
-    return (
-      <span className={cn("block", className)}>
-        {lines.map((line, idx) => (
-          <span key={`${line}-${idx}`} className="block">
-            {line}
-          </span>
-        ))}
-      </span>
-    );
-  }
+  useEffect(() => {
+    const el = wrapperRef.current;
+    if (!el || prefersReducedMotion()) return;
+    const { gsap } = getGsap();
+
+    const ctx = gsap.context(() => {
+      const inner = el.querySelectorAll<HTMLElement>("[data-line-inner]");
+      if (!inner.length) return;
+      gsap.fromTo(
+        inner,
+        { yPercent: 105, opacity: 0 },
+        {
+          yPercent: 0,
+          opacity: 1,
+          duration: 0.85,
+          delay,
+          stagger: 0.09,
+          ease: GSAP_EASE.display,
+          clearProps: "transform",
+          scrollTrigger: {
+            trigger: el,
+            start: "top 92%",
+            once: true,
+          },
+        },
+      );
+    }, el);
+
+    return () => ctx.revert();
+  }, [delay]);
 
   return (
-    <motion.span
-      className={cn("block", className)}
-      initial="hidden"
-      whileInView="visible"
-      viewport={{ once: true, amount: "some" }}
-    >
+    <span ref={wrapperRef} className={cn("block", className)}>
       {lines.map((line, idx) => (
-        <span key={`${line}-${idx}`} className="block overflow-hidden pb-[0.08em] -mb-[0.08em]">
-          <motion.span
-            className="block will-change-transform"
-            variants={{
-              hidden: { y: "100%", opacity: 0 },
-              visible: {
-                y: "0%",
-                opacity: 1,
-                transition: {
-                  duration: 0.72,
-                  delay: delay + idx * 0.09,
-                  ease: EASE,
-                },
-              },
-            }}
-          >
+        <span
+          key={`${line}-${idx}`}
+          className="block overflow-hidden pb-[0.08em] -mb-[0.08em]"
+        >
+          <span data-line-inner className="block will-change-transform">
             {line}
-          </motion.span>
+          </span>
         </span>
       ))}
-    </motion.span>
+    </span>
   );
 }
 
-/** Hairline horizontal rule that draws itself smoothly from left to right. */
+/** Hairline horizontal rule drawn smoothly from left to right via GSAP ScrollTrigger. */
 export function DividerDraw({
   className,
   delay = 0.08,
@@ -101,17 +108,40 @@ export function DividerDraw({
   delay?: number;
   tone?: "light" | "dark";
 }) {
-  const reduce = useReducedMotion();
+  const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || prefersReducedMotion()) return;
+    const { gsap } = getGsap();
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el,
+        { scaleX: 0, transformOrigin: "0% 50%" },
+        {
+          scaleX: 1,
+          duration: 0.9,
+          delay,
+          ease: GSAP_EASE.draw,
+          scrollTrigger: {
+            trigger: el,
+            start: "top 94%",
+            once: true,
+          },
+        },
+      );
+    }, el);
+
+    return () => ctx.revert();
+  }, [delay]);
+
   return (
-    <motion.div
+    <div
+      ref={ref}
       aria-hidden="true"
-      initial={reduce ? { scaleX: 1 } : { scaleX: 0 }}
-      whileInView={{ scaleX: 1 }}
-      viewport={{ once: true, amount: "some" }}
-      transition={{ duration: 0.85, delay, ease: EASE }}
-      style={{ transformOrigin: "0% 50%" }}
       className={cn(
-        "h-px w-full",
+        "h-px w-full origin-left",
         tone === "dark" ? "bg-white/[0.09]" : "bg-black/[0.08] dark:bg-white/[0.09]",
         className,
       )}
@@ -127,21 +157,44 @@ export function VerticalRule({
   className?: string;
   delay?: number;
 }) {
-  const reduce = useReducedMotion();
+  const ref = useRef<HTMLSpanElement>(null);
+
+  useEffect(() => {
+    const el = ref.current;
+    if (!el || prefersReducedMotion()) return;
+    const { gsap } = getGsap();
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        el,
+        { scaleY: 0, transformOrigin: "50% 0%" },
+        {
+          scaleY: 1,
+          duration: 0.75,
+          delay,
+          ease: GSAP_EASE.draw,
+          scrollTrigger: {
+            trigger: el,
+            start: "top 92%",
+            once: true,
+          },
+        },
+      );
+    }, el);
+
+    return () => ctx.revert();
+  }, [delay]);
+
   return (
-    <motion.span
+    <span
+      ref={ref}
       aria-hidden="true"
-      initial={reduce ? { scaleY: 1 } : { scaleY: 0 }}
-      whileInView={{ scaleY: 1 }}
-      viewport={{ once: true, amount: "some" }}
-      transition={{ duration: 0.7, delay, ease: EASE }}
-      style={{ transformOrigin: "50% 0%" }}
-      className={cn("hidden w-px bg-white/[0.09] md:block", className)}
+      className={cn("hidden w-px origin-top bg-white/[0.09] md:block", className)}
     />
   );
 }
 
-/** Subtle scroll-linked parallax wrapper for artwork and horizon layers. */
+/** Subtle scroll-scrubbed parallax wrapper for artwork and horizon layers. */
 export function ParallaxShift({
   children,
   className,
@@ -151,27 +204,45 @@ export function ParallaxShift({
   className?: string;
   offset?: number;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const reduce = useReducedMotion();
-  const { scrollYProgress } = useScroll({
-    target: ref,
-    offset: ["start end", "end start"],
-  });
-  const y = useTransform(scrollYProgress, [0, 1], [-offset, offset]);
+  const outerRef = useRef<HTMLDivElement>(null);
+  const innerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const outer = outerRef.current;
+    const inner = innerRef.current;
+    if (!outer || !inner || prefersReducedMotion()) return;
+    const { gsap } = getGsap();
+
+    const ctx = gsap.context(() => {
+      gsap.fromTo(
+        inner,
+        { y: -offset },
+        {
+          y: offset,
+          ease: "none",
+          scrollTrigger: {
+            trigger: outer,
+            start: "top bottom",
+            end: "bottom top",
+            scrub: true,
+          },
+        },
+      );
+    }, outer);
+
+    return () => ctx.revert();
+  }, [offset]);
 
   return (
-    <div ref={ref} className={cn("relative", className)}>
-      <motion.div
-        style={reduce ? undefined : { y }}
-        className="h-full w-full will-change-transform"
-      >
+    <div ref={outerRef} className={cn("relative", className)}>
+      <div ref={innerRef} className="h-full w-full will-change-transform">
         {children}
-      </motion.div>
+      </div>
     </div>
   );
 }
 
-/** Interactive editorial card with soft cursor-tracking pearl spotlight and spring lift. */
+/** Interactive editorial card with GSAP quickTo hover lift & cursor-tracking pearl spotlight. */
 export function SpotlightCard({
   children,
   className,
@@ -181,41 +252,56 @@ export function SpotlightCard({
   className?: string;
   tone?: "light" | "dark";
 }) {
-  const reduce = useReducedMotion();
-  const [spot, setSpot] = useState({ x: 50, y: 50, active: false });
+  const cardRef = useRef<HTMLElement>(null);
+  const glowRef = useRef<HTMLSpanElement>(null);
+  const liftToRef = useRef<((value: number) => void) | null>(null);
+
+  useEffect(() => {
+    const card = cardRef.current;
+    if (!card || prefersReducedMotion()) return;
+    const { gsap } = getGsap();
+    liftToRef.current = gsap.quickTo(card, "y", {
+      duration: 0.35,
+      ease: GSAP_EASE.editorial,
+    });
+    return () => {
+      liftToRef.current = null;
+    };
+  }, []);
 
   const handleMove = (e: MouseEvent<HTMLElement>) => {
-    if (reduce) return;
+    const glow = glowRef.current;
+    if (!glow || prefersReducedMotion()) return;
     const rect = e.currentTarget.getBoundingClientRect();
-    setSpot({
-      x: ((e.clientX - rect.left) / rect.width) * 100,
-      y: ((e.clientY - rect.top) / rect.height) * 100,
-      active: true,
-    });
+    const x = ((e.clientX - rect.left) / rect.width) * 100;
+    const y = ((e.clientY - rect.top) / rect.height) * 100;
+    glow.style.background =
+      tone === "dark"
+        ? `radial-gradient(280px circle at ${x}% ${y}%, rgba(229,183,213,0.12), rgba(104,168,160,0.07) 45%, transparent 72%)`
+        : `radial-gradient(260px circle at ${x}% ${y}%, rgba(143,164,220,0.15), rgba(229,183,213,0.09) 45%, transparent 72%)`;
+    glow.style.opacity = "1";
+    liftToRef.current?.(-4);
+  };
+
+  const handleLeave = () => {
+    if (glowRef.current) glowRef.current.style.opacity = "0";
+    liftToRef.current?.(0);
   };
 
   return (
-    <motion.article
+    <article
+      ref={cardRef}
       onMouseMove={handleMove}
-      onMouseLeave={() => setSpot((prev) => ({ ...prev, active: false }))}
-      whileHover={reduce ? undefined : { y: -4 }}
-      transition={{ duration: 0.28, ease: EASE }}
-      className={cn("relative overflow-hidden", className)}
+      onMouseLeave={handleLeave}
+      className={cn("relative overflow-hidden will-change-transform", className)}
     >
-      {!reduce && (
-        <span
-          aria-hidden="true"
-          style={{
-            background:
-              tone === "dark"
-                ? `radial-gradient(280px circle at ${spot.x}% ${spot.y}%, rgba(229,183,213,0.11), rgba(104,168,160,0.06) 45%, transparent 72%)`
-                : `radial-gradient(260px circle at ${spot.x}% ${spot.y}%, rgba(143,164,220,0.14), rgba(229,183,213,0.08) 45%, transparent 72%)`,
-            opacity: spot.active ? 1 : 0,
-          }}
-          className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300"
-        />
-      )}
+      <span
+        ref={glowRef}
+        aria-hidden="true"
+        style={{ opacity: 0 }}
+        className="pointer-events-none absolute inset-0 z-0 transition-opacity duration-300"
+      />
       <div className="relative z-10 flex h-full flex-col">{children}</div>
-    </motion.article>
+    </article>
   );
 }
