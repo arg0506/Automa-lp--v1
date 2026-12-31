@@ -5,7 +5,8 @@ interface Bucket {
 const buckets = new Map<string, Bucket>();
 
 /**
- * Sliding-window in-memory rate limiter for auth and agent payment endpoints.
+ * Sliding-window in-memory rate limiter for auth, export, and agent payment endpoints.
+ * NOTE: Process-local; for multi-instance production deployments replace with Redis/KV.
  */
 export function checkRateLimit(
   key: string,
@@ -44,8 +45,38 @@ export function checkRateLimit(
   };
 }
 
+/**
+ * Extracts a client IP without trusting spoofable X-Forwarded-For headers by default.
+ * Set AUTOMA_TRUST_PROXY=true ONLY when running behind a reverse proxy that strips
+ * and appends the real client IP (uses the rightmost hop by default, or configure
+ * AUTOMA_TRUST_PROXY_HOPS for multi-proxy chains).
+ */
 export function clientIpFromRequest(request: Request): string {
+  const trustProxy = process.env.AUTOMA_TRUST_PROXY === "true";
+  if (!trustProxy) {
+    return "direct";
+  }
+
+  const cfIp = request.headers.get("cf-connecting-ip")?.trim();
+  if (cfIp) return cfIp;
+
+  const realIp = request.headers.get("x-real-ip")?.trim();
   const fwd = request.headers.get("x-forwarded-for");
-  if (fwd) return fwd.split(",")[0].trim();
-  return request.headers.get("x-real-ip") || "local";
+  if (fwd) {
+    const hops = fwd
+      .split(",")
+      .map((s) => s.trim())
+      .filter(Boolean);
+    if (hops.length > 0) {
+      const configuredHops = Number.parseInt(
+        process.env.AUTOMA_TRUST_PROXY_HOPS || "1",
+        10,
+      );
+      const count = Number.isFinite(configuredHops) && configuredHops > 0 ? configuredHops : 1;
+      const idx = Math.max(0, hops.length - count);
+      return hops[idx] || realIp || "proxy-unknown";
+    }
+  }
+
+  return realIp || "proxy-unknown";
 }
