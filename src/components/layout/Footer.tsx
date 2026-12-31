@@ -28,7 +28,7 @@ export default function Footer() {
     { label: "Discord", url: href("discord") },
   ].filter((item): item is { label: string; url: string } => Boolean(item.url));
 
-  const headingClass = "mb-4 text-[13.5px] font-normal text-[#8E9697] dark:text-[#7E898B]";
+  const headingClass = "mb-4 text-[13.5px] font-medium text-[#555D5E] dark:text-[#A4AEB0]";
   const linkClass =
     "inline-block text-[14px] leading-[1.6] text-[#3B4243] underline-offset-4 transition-all duration-150 hover:translate-x-0.5 hover:text-[#1D2425] hover:underline hover:decoration-black/25 dark:text-[#C0C8C9] dark:hover:text-white dark:hover:decoration-white/30";
 

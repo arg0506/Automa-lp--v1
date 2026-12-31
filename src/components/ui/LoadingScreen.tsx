@@ -440,9 +440,13 @@ export default function LoadingScreen({
         </div>
       </div>
 
-      <span className="pointer-events-none absolute bottom-6 text-[10px] uppercase tracking-[0.2em] text-white/28">
+      <button
+        type="button"
+        onClick={() => finishNowRef.current?.()}
+        className="absolute bottom-6 text-[10px] uppercase tracking-[0.2em] text-white/55 transition-colors hover:text-white/85"
+      >
         Tap or press Esc to skip
-      </span>
+      </button>
     </div>
   );
 }
