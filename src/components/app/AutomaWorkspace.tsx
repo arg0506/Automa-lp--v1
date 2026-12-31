@@ -166,10 +166,13 @@ export function AutomaWorkspace() {
     const params = new URLSearchParams(window.location.search);
     if (params.has("account_id") || params.has("public_key")) {
       window.history.replaceState({}, "", window.location.pathname);
-      showToast(
-        "Use Connect Wallet inside the console to link a NEAR account safely.",
-        "error",
-      );
+      const t = window.setTimeout(() => {
+        showToast(
+          "Use Connect Wallet inside the console to link a NEAR account safely.",
+          "error",
+        );
+      }, 0);
+      return () => window.clearTimeout(t);
     }
   }, [authChecked, showToast]);
 
