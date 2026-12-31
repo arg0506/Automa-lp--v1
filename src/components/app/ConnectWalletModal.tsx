@@ -1,34 +1,82 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
-import { ArrowUpRight, Navigation, ShieldCheck, X } from "lucide-react";
-import { connectWithMeteorWallet } from "@/lib/automa/meteor";
-import type { DashboardSnapshot, NearNetwork } from "@/lib/automa/types";
+import { ArrowRight, X } from "lucide-react";
+import AutomaLogo from "@/components/ui/AutomaLogo";
+import { useDialogA11y } from "./useDialogA11y";
+import {
+  authenticateWithWallet,
+  connectUniversalWallet,
+  detectInstalledWallets,
+  type DetectedWallets,
+  type WalletConnectorId,
+} from "@/lib/automa/universal-wallet";
+import type { ChainId } from "@/lib/automa/chains/types";
+import type {
+  DashboardSnapshot,
+  NearNetwork,
+  UserPublic,
+} from "@/lib/automa/types";
 
 interface ConnectWalletModalProps {
   open: boolean;
   mainnetEnabled: boolean;
+  purpose?: "connect" | "login";
   onClose: () => void;
-  onUpdated: (snapshot: DashboardSnapshot) => void;
-  onToast: (message: string, tone?: "ok" | "error") => void;
+  onUpdated?: (snapshot: DashboardSnapshot) => void;
+  onLinked?: () => void;
+  onAuthenticated?: (user: UserPublic) => void;
+  onToast?: (message: string, tone?: "ok" | "error") => void;
 }
 
-type WalletMode = "meteor" | "address" | "import" | "create";
+type WalletMode = "choose" | "address" | "import" | "create";
+
+const ANY_CHAINS: Array<{ id: ChainId; label: string }> = [
+  { id: "near:testnet", label: "NEAR Testnet" },
+  { id: "near:mainnet", label: "NEAR Mainnet" },
+  { id: "eip155:8453", label: "Base" },
+  { id: "eip155:84532", label: "Base Sepolia" },
+  { id: "eip155:1", label: "Ethereum" },
+  { id: "eip155:42161", label: "Arbitrum One" },
+  { id: "eip155:10", label: "Optimism" },
+  { id: "eip155:137", label: "Polygon PoS" },
+  { id: "solana:mainnet", label: "Solana" },
+  { id: "solana:devnet", label: "Solana Devnet" },
+  { id: "bip122:000000000019d6689c085ae165831e93", label: "Bitcoin" },
+  { id: "bip122:00000000da84f2bafbbc53dee25a72ae", label: "Bitcoin Testnet4" },
+  { id: "sui:mainnet", label: "Sui" },
+  { id: "sui:testnet", label: "Sui Testnet" },
+];
 
 export function ConnectWalletModal({
   open,
   mainnetEnabled,
+  purpose = "connect",
   onClose,
   onUpdated,
+  onLinked,
+  onAuthenticated,
   onToast,
 }: ConnectWalletModalProps) {
-  const [mode, setMode] = useState<WalletMode>("meteor");
+  const [mode, setMode] = useState<WalletMode>("choose");
   const [busy, setBusy] = useState(false);
+  const [busyLabel, setBusyLabel] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [detected, setDetected] = useState<DetectedWallets>({
+    meteor: true,
+    evm: false,
+    evmLabel: "MetaMask / EVM",
+    solana: false,
+    solanaLabel: "Phantom / Solflare",
+    bitcoin: false,
+    sui: false,
+  });
 
+  const [nearNetwork, setNearNetwork] = useState<NearNetwork>("testnet");
+  const [selectedChainId, setSelectedChainId] = useState<ChainId>("eip155:8453");
   const [connectAccountId, setConnectAccountId] = useState("");
-  const [connectNetwork, setConnectNetwork] = useState<NearNetwork>("testnet");
 
   const [impName, setImpName] = useState("");
   const [impAccountId, setImpAccountId] = useState("");
@@ -38,82 +86,156 @@ export function ConnectWalletModal({
   const [newName, setNewName] = useState("");
   const [preferredAccount, setPreferredAccount] = useState("");
 
-  const activeNetwork = mode === "import" ? impNetwork : connectNetwork;
+  useEffect(() => {
+    if (!open) return;
+    const timer = window.setTimeout(() => {
+      setDetected(detectInstalledWallets());
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [open]);
 
-  const toggleNetwork = () => {
-    if (!mainnetEnabled) return;
-    const next: NearNetwork = activeNetwork === "testnet" ? "mainnet" : "testnet";
-    setConnectNetwork(next);
-    setImpNetwork(next);
+  const notify = (message: string, tone: "ok" | "error" = "ok") => {
+    if (tone === "error") setError(message);
+    onToast?.(message, tone);
   };
 
   const handleClose = () => {
-    setMode("meteor");
+    setMode("choose");
+    setError(null);
+    setBusyLabel(null);
     onClose();
   };
+  const modalRef = useDialogA11y<HTMLDivElement>(open, handleClose);
 
-  const handleMeteorConnect = async () => {
+  const toggleNearNetwork = () => {
+    if (!mainnetEnabled) return;
+    const next: NearNetwork = nearNetwork === "testnet" ? "mainnet" : "testnet";
+    setNearNetwork(next);
+    setImpNetwork(next);
+  };
+
+  const handleConnectProvider = async (connector: WalletConnectorId) => {
     if (busy) return;
+    setError(null);
     setBusy(true);
+    setBusyLabel(connector);
     try {
-      const { accountId, publicKey } = await connectWithMeteorWallet(connectNetwork);
-      const res = await fetch("/api/v1/wallets", {
+      const wallet = await connectUniversalWallet(connector, {
+        nearNetwork,
+        preferredEvmChainId: "eip155:8453",
+      });
+
+      if (purpose === "login") {
+        const { user } = await authenticateWithWallet(wallet);
+        onAuthenticated?.(user);
+        handleClose();
+        return;
+      }
+
+      if (wallet.family === "near") {
+        const res = await fetch("/api/v1/wallets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "connect",
+            accountId: wallet.address,
+            name: wallet.address,
+            network: wallet.chainId === "near:mainnet" ? "mainnet" : "testnet",
+            publicKey: wallet.publicKey,
+          }),
+        });
+        const json = (await res.json()) as {
+          snapshot?: DashboardSnapshot;
+          error?: string;
+        };
+        if (!res.ok || !json.snapshot) {
+          throw new Error(json.error || "Could not save NEAR wallet.");
+        }
+        onUpdated?.(json.snapshot);
+      }
+
+      const linkRes = await fetch("/api/v1/linked-wallets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "connect",
-          accountId,
-          name: accountId,
-          network: connectNetwork,
-          publicKey,
+          action: "link",
+          chainId: wallet.chainId,
+          address: wallet.address,
+          walletProvider: wallet.providerLabel,
         }),
       });
-      const json = (await res.json()) as {
-        snapshot?: DashboardSnapshot;
-        error?: string;
-      };
-      if (!res.ok || !json.snapshot) {
-        throw new Error(json.error || "Could not save Meteor Wallet account.");
+      if (!linkRes.ok) {
+        const lj = (await linkRes.json()) as { error?: string };
+        throw new Error(lj.error || "Could not link wallet.");
       }
-      onUpdated(json.snapshot);
+
+      onLinked?.();
       handleClose();
-      onToast(`Connected ${accountId} via Meteor Wallet.`);
+      notify(`Connected via ${wallet.providerLabel}.`);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "Meteor Wallet connection failed.";
-      if (/cancel/i.test(message)) {
-        return;
+      const msg = err instanceof Error ? err.message : "Wallet connection failed.";
+      if (!/cancel/i.test(msg)) {
+        notify(msg, "error");
       }
-      onToast(message, "error");
     } finally {
       setBusy(false);
+      setBusyLabel(null);
     }
   };
 
-  const handleConnectById = async (e: FormEvent) => {
+  const handleConnectByAddress = async (e: FormEvent) => {
     e.preventDefault();
+    if (busy) return;
+    setError(null);
     setBusy(true);
     try {
-      const res = await fetch("/api/v1/wallets", {
+      const address = connectAccountId.trim();
+      if (purpose === "login") {
+        throw new Error(
+          "Unsigned address-only login is disabled for security. Sign in with an EVM (MetaMask) or Solana (Phantom) wallet signature, or use email & password.",
+        );
+      }
+
+      if (selectedChainId.startsWith("near:")) {
+        const res = await fetch("/api/v1/wallets", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "connect",
+            accountId: address,
+            name: address,
+            network: selectedChainId === "near:mainnet" ? "mainnet" : "testnet",
+          }),
+        });
+        const json = (await res.json()) as {
+          snapshot?: DashboardSnapshot;
+          error?: string;
+        };
+        if (!res.ok || !json.snapshot) {
+          throw new Error(json.error || "Connection failed.");
+        }
+        onUpdated?.(json.snapshot);
+      }
+
+      const linkRes = await fetch("/api/v1/linked-wallets", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "connect",
-          accountId: connectAccountId.trim(),
-          name: connectAccountId.trim(),
-          network: connectNetwork,
+          action: "link",
+          chainId: selectedChainId,
+          address,
+          walletProvider: "Watch-Only",
         }),
       });
-      const json = (await res.json()) as {
-        snapshot?: DashboardSnapshot;
-        error?: string;
-      };
-      if (!res.ok || !json.snapshot) throw new Error(json.error || "Connection failed.");
-      onUpdated(json.snapshot);
+      const lj = (await linkRes.json()) as { error?: string };
+      if (!linkRes.ok) throw new Error(lj.error || "Connection failed.");
+
+      onLinked?.();
       setConnectAccountId("");
       handleClose();
-      onToast(`Connected ${connectAccountId.trim()} (live RPC verified).`);
+      notify(`Connected ${address}.`);
     } catch (err) {
-      onToast(err instanceof Error ? err.message : "Connection failed.", "error");
+      notify(err instanceof Error ? err.message : "Connection failed.", "error");
     } finally {
       setBusy(false);
     }
@@ -121,6 +243,7 @@ export function ConnectWalletModal({
 
   const handleImport = async (e: FormEvent) => {
     e.preventDefault();
+    setError(null);
     setBusy(true);
     try {
       const res = await fetch("/api/v1/wallets", {
@@ -139,14 +262,14 @@ export function ConnectWalletModal({
         error?: string;
       };
       if (!res.ok || !json.snapshot) throw new Error(json.error || "Import failed.");
-      onUpdated(json.snapshot);
+      onUpdated?.(json.snapshot);
       setImpName("");
       setImpAccountId("");
       setImpKey("");
       handleClose();
-      onToast("FullAccess key verified on-chain and encrypted.");
+      notify("FullAccess key verified and encrypted.");
     } catch (err) {
-      onToast(err instanceof Error ? err.message : "Import failed.", "error");
+      notify(err instanceof Error ? err.message : "Import failed.", "error");
     } finally {
       setBusy(false);
     }
@@ -154,6 +277,7 @@ export function ConnectWalletModal({
 
   const handleCreate = async (e: FormEvent) => {
     e.preventDefault();
+    setError(null);
     setBusy(true);
     try {
       const res = await fetch("/api/v1/wallets", {
@@ -171,23 +295,67 @@ export function ConnectWalletModal({
         error?: string;
       };
       if (!res.ok || !json.snapshot) throw new Error(json.error || "Creation failed.");
-      onUpdated(json.snapshot);
+      onUpdated?.(json.snapshot);
       setNewName("");
       setPreferredAccount("");
       handleClose();
-      onToast(json.note || "NEAR Testnet wallet created.");
+      notify(json.note || "NEAR Testnet wallet created.");
     } catch (err) {
-      onToast(err instanceof Error ? err.message : "Creation failed.", "error");
+      notify(err instanceof Error ? err.message : "Creation failed.", "error");
     } finally {
       setBusy(false);
     }
   };
 
   const inputCls =
-    "w-full rounded-[12px] bg-[#F2F2F3] px-4 py-3 text-center text-[13.5px] text-[#0E1012] placeholder-[#9CA1A8] outline-none transition-all focus:bg-[#EAEAEB] focus:ring-2 focus:ring-black/[0.08] dark:bg-white/[0.08] dark:text-[#F0F0EF] dark:placeholder-[#7A8388] dark:focus:bg-white/[0.11] dark:focus:ring-white/[0.14]";
+    "w-full rounded-[12px] border border-black/[0.08] bg-[#F7F7F6] px-4 py-3 text-[13px] text-[#111516] placeholder-[#8E9496] outline-none transition-colors focus:border-[#1D2425] focus:bg-white dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#F0F0EF] dark:placeholder-[#7A8388] dark:focus:border-white/[0.3] dark:focus:bg-white/[0.08]";
 
   const primaryBtnCls =
-    "w-full rounded-[12px] bg-[#0B0C0E] px-4 py-3.5 text-[13.5px] font-medium text-white transition-all hover:bg-[#1E2024] active:scale-[0.985] disabled:opacity-50 dark:bg-[#F5F5F4] dark:text-[#0E1012] dark:hover:bg-white";
+    "w-full rounded-[12px] bg-[#14191A] px-4 py-3 text-[13.5px] font-medium text-white transition-all hover:bg-[#0B0E0F] active:scale-[0.985] disabled:opacity-50 dark:bg-[#F5F5F4] dark:text-[#111516] dark:hover:bg-white";
+
+  const providers: Array<{
+    id: WalletConnectorId;
+    title: string;
+    subtitle: string;
+    logo: string;
+    ready: boolean;
+  }> = [
+    {
+      id: "meteor",
+      title: "Meteor Wallet",
+      subtitle: `NEAR ${nearNetwork === "mainnet" ? "Mainnet" : "Testnet"}`,
+      logo: "/chains/near.png",
+      ready: true,
+    },
+    {
+      id: "evm",
+      title: detected.evmLabel,
+      subtitle: "Base · Ethereum · Arb · OP · Polygon",
+      logo: "/chains/ethereum.png",
+      ready: detected.evm,
+    },
+    {
+      id: "solana",
+      title: detected.solanaLabel,
+      subtitle: "Solana",
+      logo: "/chains/solana.png",
+      ready: detected.solana,
+    },
+    {
+      id: "bitcoin",
+      title: detected.bitcoin ? "Unisat" : "Bitcoin · Unisat",
+      subtitle: "Bitcoin",
+      logo: "/chains/bitcoin.png",
+      ready: detected.bitcoin,
+    },
+    {
+      id: "sui",
+      title: "Sui Wallet",
+      subtitle: "Sui",
+      logo: "/chains/sui.png",
+      ready: detected.sui,
+    },
+  ];
 
   return (
     <AnimatePresence>
@@ -199,199 +367,222 @@ export function ConnectWalletModal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             onClick={handleClose}
-            className="fixed inset-0 z-50 bg-black/28 backdrop-blur-[4px] dark:bg-black/60"
+            className="fixed inset-0 z-50 bg-black/30 backdrop-blur-[4px] dark:bg-black/65"
           />
           <motion.div
             key="cw-modal"
+            ref={modalRef}
+            tabIndex={-1}
             role="dialog"
-            aria-label="Connect Meteor Wallet"
-            initial={{ opacity: 0, y: 16, scale: 0.96 }}
+            aria-modal="true"
+            aria-label={purpose === "login" ? "Sign in with wallet" : "Connect wallet"}
+            initial={{ opacity: 0, y: 14, scale: 0.97 }}
             animate={{ opacity: 1, y: 0, scale: 1 }}
-            exit={{ opacity: 0, y: 10, scale: 0.97 }}
-            transition={{ type: "spring", stiffness: 380, damping: 32 }}
-            className="fixed left-1/2 top-1/2 z-50 max-h-[92dvh] w-[92vw] max-w-[420px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[28px] bg-white px-7 pb-8 pt-6 text-center text-[#0E1012] shadow-[0_32px_90px_-24px_rgba(15,17,22,0.22)] dark:border dark:border-white/[0.1] dark:bg-[#161B1D] dark:text-[#F0F0EF] sm:px-9 sm:pb-9"
+            exit={{ opacity: 0, y: 8, scale: 0.98 }}
+            transition={{ type: "spring", stiffness: 400, damping: 34 }}
+            className="fixed left-1/2 top-1/2 z-50 max-h-[92dvh] w-[92vw] max-w-[400px] -translate-x-1/2 -translate-y-1/2 overflow-y-auto rounded-[24px] border border-black/[0.08] bg-white p-6 text-[#111516] shadow-[0_28px_80px_-24px_rgba(15,18,20,0.22)] dark:border-white/[0.1] dark:bg-[#151A1B] dark:text-[#F0F0EF] sm:p-7"
           >
-            {/* Minimal top row: network pill + circular close */}
+            {/* Quiet header: brand mark + network toggle + close */}
             <div className="flex items-center justify-between">
-              <button
-                type="button"
-                onClick={toggleNetwork}
-                disabled={!mainnetEnabled}
-                title={
-                  mainnetEnabled
-                    ? "Switch NEAR network"
-                    : "NEAR Mainnet is locked in this environment"
-                }
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#F3F3F4] px-3 py-1.5 text-[11.5px] font-medium text-[#2A2D32] transition-colors enabled:hover:bg-[#E7E7EA] disabled:cursor-default dark:bg-white/[0.08] dark:text-[#DCE2E2]"
-              >
-                <ShieldCheck className="h-3.5 w-3.5 text-[#5E636A] dark:text-[#9DD1CA]" />
-                <span>
-                  {activeNetwork === "mainnet" ? "NEAR Mainnet" : "NEAR Testnet"}
-                </span>
-              </button>
-
+              <div className="flex items-center gap-2.5">
+                <AutomaLogo size={26} variant="auto" />
+                <button
+                  type="button"
+                  onClick={toggleNearNetwork}
+                  disabled={!mainnetEnabled}
+                  className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#788081] transition-colors enabled:hover:text-[#111516] disabled:cursor-default dark:text-[#8E989A] dark:enabled:hover:text-white"
+                >
+                  {nearNetwork === "mainnet" ? "Mainnet" : "Testnet"}
+                </button>
+              </div>
               <button
                 type="button"
                 onClick={handleClose}
                 aria-label="Close modal"
-                className="flex h-8 w-8 items-center justify-center rounded-full bg-[#F3F3F4] text-[#5C6066] transition-colors hover:bg-[#E7E7EA] hover:text-[#0E1012] dark:bg-white/[0.08] dark:text-[#B4BCBE] dark:hover:bg-white/[0.14] dark:hover:text-white"
+                className="flex h-7 w-7 items-center justify-center rounded-full text-[#6E7577] transition-colors hover:bg-black/[0.05] hover:text-[#111516] dark:text-[#8E989A] dark:hover:bg-white/[0.08] dark:hover:text-white"
               >
                 <X className="h-4 w-4" />
               </button>
             </div>
 
-            {/* Centered floating vault saucer */}
-            <div className="mt-2 flex flex-col items-center">
-              <motion.div
-                animate={{ y: [0, -4, 0] }}
-                transition={{ duration: 4.8, repeat: Infinity, ease: "easeInOut" }}
-                className="relative h-[184px] w-[184px] select-none sm:h-[196px] sm:w-[196px] dark:overflow-hidden dark:rounded-[26px] dark:bg-white dark:ring-1 dark:ring-white/15"
-              >
-                <Image
-                  src="/automa-connect-wallet.jpg"
-                  alt="Floating Automa hardware vault module"
-                  fill
-                  priority
-                  unoptimized
-                  className="object-contain mix-blend-multiply dark:mix-blend-normal"
-                />
-              </motion.div>
-
-              <Navigation
-                aria-hidden="true"
-                className="-mt-1 h-[17px] w-[17px] -rotate-12 stroke-[1.6] text-[#1D2425]/80 dark:text-[#DCE2E2]"
-              />
-            </div>
-
-            {/* Mode content */}
             <AnimatePresence mode="wait">
               <motion.div
                 key={mode}
                 initial={{ opacity: 0, y: 6 }}
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -4 }}
-                transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
-                className="mx-auto mt-3.5 max-w-[310px]"
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+                className="mt-6"
               >
-                <h2 className="text-[23px] font-semibold tracking-[-0.025em] text-[#0E1012] dark:text-white">
-                  {mode === "meteor"
-                    ? "Connect Meteor Wallet"
+                <h2 className="font-serif text-[29px] font-normal leading-[1.08] tracking-[-0.025em]">
+                  {mode === "choose"
+                    ? purpose === "login"
+                      ? "Sign in"
+                      : "Connect wallet"
                     : mode === "address"
-                      ? "Watch Account"
+                      ? "Watch address"
                       : mode === "import"
-                        ? "Import Key"
-                        : "Create Wallet"}
+                        ? "Import key"
+                        : "Create wallet"}
                 </h2>
-                <p className="mt-2 text-[13.5px] leading-[1.52] text-[#6E737A] dark:text-[#9CA6A8]">
-                  {mode === "meteor" ? (
-                    <>
-                      Connect via Meteor Web, extension, or mobile.
-                      <br />
-                      Verified live on NEAR RPC.
-                    </>
-                  ) : mode === "address" ? (
-                    <>
-                      Enter any NEAR account ID
-                      <br />
-                      to monitor balances read-only.
-                    </>
-                  ) : mode === "import" ? (
-                    <>
-                      Verified for FullAccess on-chain.
-                      <br />
-                      Encrypted at rest with AES-256-GCM.
-                    </>
-                  ) : (
-                    <>
-                      Generates a fresh Ed25519 keypair
-                      <br />
-                      stored safely in your local vault.
-                    </>
-                  )}
+                <p className="mt-1.5 text-[13px] text-[#6B7475] dark:text-[#9CA6A8]">
+                  {mode === "choose"
+                    ? "Select a wallet to continue."
+                    : mode === "address"
+                      ? "Verify any account across 15 networks."
+                      : mode === "import"
+                        ? "Encrypted at rest with AES-256-GCM."
+                        : "Fresh Ed25519 keypair on NEAR Testnet."}
                 </p>
 
-                {mode === "meteor" && (
-                  <div className="mt-6 space-y-3">
-                    <button
-                      type="button"
-                      disabled={busy}
-                      onClick={handleMeteorConnect}
-                      className={primaryBtnCls}
-                    >
-                      {busy ? "Opening Meteor Wallet…" : "Connect with Meteor"}
-                    </button>
+                {error && (
+                  <p
+                    role="alert"
+                    className="mt-4 rounded-[10px] bg-[#9B4E56]/10 px-3.5 py-2.5 text-[12px] text-[#873B43] dark:text-[#F0BCC2]"
+                  >
+                    {error}
+                  </p>
+                )}
 
-                    <div className="pt-1">
+                {mode === "choose" && (
+                  <div className="mt-6">
+                    <div className="divide-y divide-black/[0.06] border-y border-black/[0.06] dark:divide-white/[0.07] dark:border-white/[0.07]">
+                      {providers.map((p) => (
+                        <button
+                          key={p.id}
+                          type="button"
+                          disabled={busy}
+                          onClick={() => void handleConnectProvider(p.id)}
+                          className="group flex w-full items-center justify-between gap-3 py-3.5 text-left transition-opacity hover:opacity-75 disabled:opacity-50"
+                        >
+                          <div className="flex min-w-0 items-center gap-3.5">
+                            <Image
+                              src={p.logo}
+                              alt=""
+                              width={24}
+                              height={24}
+                              unoptimized
+                              className="h-6 w-6 shrink-0 rounded-full object-contain transition-transform duration-200 group-hover:scale-105"
+                            />
+                            <div className="min-w-0">
+                              <div className="truncate text-[13.5px] font-medium text-[#111516] dark:text-[#F0F0EF]">
+                                {busyLabel === p.id ? `Opening ${p.title}…` : p.title}
+                              </div>
+                              <div className="truncate text-[11.5px] text-[#788081]">
+                                {p.subtitle}
+                              </div>
+                            </div>
+                          </div>
+                          <div className="flex shrink-0 items-center gap-2.5">
+                            <span
+                              aria-hidden="true"
+                              className={`h-1.5 w-1.5 rounded-full ${
+                                p.ready ? "bg-[#68A8A0]" : "bg-black/[0.15] dark:bg-white/[0.2]"
+                              }`}
+                            />
+                            <ArrowRight className="h-3.5 w-3.5 text-[#8E9496] transition-transform group-hover:translate-x-0.5" />
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+
+                    <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#6B7475] dark:text-[#9CA6A8]">
+                      <div className="flex items-center gap-3">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setError(null);
+                            setMode("address");
+                          }}
+                          className="font-medium text-[#111516] transition-opacity hover:opacity-70 dark:text-[#F0F0EF]"
+                        >
+                          Enter address
+                        </button>
+                        {purpose === "connect" && (
+                          <>
+                            <span aria-hidden="true" className="opacity-35">
+                              ·
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setError(null);
+                                setMode("import");
+                              }}
+                              className="hover:text-[#111516] dark:hover:text-white"
+                            >
+                              Import
+                            </button>
+                            <span aria-hidden="true" className="opacity-35">
+                              ·
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setError(null);
+                                setMode("create");
+                              }}
+                              className="hover:text-[#111516] dark:hover:text-white"
+                            >
+                              Create
+                            </button>
+                          </>
+                        )}
+                      </div>
                       <a
                         href="https://meteorwallet.app/"
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-[12px] font-medium text-[#6E737A] transition-colors hover:text-[#0E1012] dark:text-[#9CA6A8] dark:hover:text-white"
+                        className="text-[11.5px] hover:text-[#111516] dark:hover:text-white"
                       >
-                        Get Meteor Wallet
-                        <ArrowUpRight className="h-3 w-3" />
+                        Get Meteor ↗
                       </a>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-center gap-x-2.5 gap-y-1 pt-2 text-[11.5px] text-[#8A8F96]">
-                      <button
-                        type="button"
-                        onClick={() => setMode("address")}
-                        className="transition-colors hover:text-[#0E1012] dark:hover:text-white"
-                      >
-                        Account ID
-                      </button>
-                      <span aria-hidden="true" className="opacity-40">
-                        ·
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setMode("import")}
-                        className="transition-colors hover:text-[#0E1012] dark:hover:text-white"
-                      >
-                        Import Key
-                      </button>
-                      <span aria-hidden="true" className="opacity-40">
-                        ·
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => setMode("create")}
-                        className="transition-colors hover:text-[#0E1012] dark:hover:text-white"
-                      >
-                        Create New
-                      </button>
                     </div>
                   </div>
                 )}
 
                 {mode === "address" && (
-                  <form onSubmit={handleConnectById} className="mt-6 space-y-2.5">
+                  <form onSubmit={handleConnectByAddress} className="mt-6 space-y-3">
+                    <select
+                      value={selectedChainId}
+                      onChange={(e) => setSelectedChainId(e.target.value as ChainId)}
+                      className={inputCls}
+                    >
+                      {ANY_CHAINS.map((c) => (
+                        <option key={c.id} value={c.id}>
+                          {c.label}
+                        </option>
+                      ))}
+                    </select>
                     <input
                       required
                       value={connectAccountId}
                       onChange={(e) => setConnectAccountId(e.target.value)}
-                      placeholder="alice.testnet or 64-hex address"
-                      className={`${inputCls} font-mono text-[12.5px]`}
+                      placeholder="0x..., bc1..., .testnet, or base58"
+                      className={`${inputCls} font-mono text-[12px]`}
                     />
                     <button type="submit" disabled={busy} className={primaryBtnCls}>
-                      {busy ? "Verifying on RPC…" : "Connect Account"}
+                      {busy
+                        ? "Verifying…"
+                        : purpose === "login"
+                          ? "Continue"
+                          : "Connect"}
                     </button>
-
-                    <div className="pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setMode("meteor")}
-                        className="text-[12px] font-medium text-[#1D2425] transition-opacity hover:opacity-70 dark:text-[#E6EBEB]"
-                      >
-                        Back to Meteor Wallet
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setMode("choose");
+                      }}
+                      className="w-full pt-1 text-center text-[12px] text-[#6B7475] hover:text-[#111516] dark:hover:text-white"
+                    >
+                      ← Back
+                    </button>
                   </form>
                 )}
 
                 {mode === "import" && (
-                  <form onSubmit={handleImport} className="mt-6 space-y-2.5">
+                  <form onSubmit={handleImport} className="mt-6 space-y-3">
                     <input
                       required
                       value={impName}
@@ -404,7 +595,7 @@ export function ConnectWalletModal({
                       value={impAccountId}
                       onChange={(e) => setImpAccountId(e.target.value)}
                       placeholder="alice.testnet"
-                      className={`${inputCls} font-mono text-[12.5px]`}
+                      className={`${inputCls} font-mono text-[12px]`}
                     />
                     <input
                       required
@@ -412,52 +603,52 @@ export function ConnectWalletModal({
                       value={impKey}
                       onChange={(e) => setImpKey(e.target.value)}
                       placeholder="ed25519:..."
-                      className={`${inputCls} font-mono text-[12.5px]`}
+                      className={`${inputCls} font-mono text-[12px]`}
                     />
                     <button type="submit" disabled={busy} className={primaryBtnCls}>
-                      {busy ? "Verifying on-chain…" : "Verify & Import Key"}
+                      {busy ? "Verifying…" : "Verify & import"}
                     </button>
-
-                    <div className="pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setMode("meteor")}
-                        className="text-[12px] font-medium text-[#1D2425] transition-opacity hover:opacity-70 dark:text-[#E6EBEB]"
-                      >
-                        Back to Meteor Wallet
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setMode("choose");
+                      }}
+                      className="w-full pt-1 text-center text-[12px] text-[#6B7475] hover:text-[#111516] dark:hover:text-white"
+                    >
+                      ← Back
+                    </button>
                   </form>
                 )}
 
                 {mode === "create" && (
-                  <form onSubmit={handleCreate} className="mt-6 space-y-2.5">
+                  <form onSubmit={handleCreate} className="mt-6 space-y-3">
                     <input
                       required
                       value={newName}
                       onChange={(e) => setNewName(e.target.value)}
-                      placeholder="Wallet label (e.g. Research Treasury)"
+                      placeholder="Wallet label"
                       className={inputCls}
                     />
                     <input
                       value={preferredAccount}
                       onChange={(e) => setPreferredAccount(e.target.value)}
                       placeholder="Optional name (e.g. mybot.testnet)"
-                      className={`${inputCls} font-mono text-[12.5px]`}
+                      className={`${inputCls} font-mono text-[12px]`}
                     />
                     <button type="submit" disabled={busy} className={primaryBtnCls}>
-                      {busy ? "Generating…" : "Generate Testnet Wallet"}
+                      {busy ? "Generating…" : "Create wallet"}
                     </button>
-
-                    <div className="pt-2">
-                      <button
-                        type="button"
-                        onClick={() => setMode("meteor")}
-                        className="text-[12px] font-medium text-[#1D2425] transition-opacity hover:opacity-70 dark:text-[#E6EBEB]"
-                      >
-                        Back to Meteor Wallet
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setError(null);
+                        setMode("choose");
+                      }}
+                      className="w-full pt-1 text-center text-[12px] text-[#6B7475] hover:text-[#111516] dark:hover:text-white"
+                    >
+                      ← Back
+                    </button>
                   </form>
                 )}
               </motion.div>
