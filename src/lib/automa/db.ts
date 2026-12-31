@@ -1,12 +1,21 @@
 import fs from "fs";
+import os from "os";
 import path from "path";
 import { DatabaseSync } from "node:sqlite";
 
-const DEFAULT_DB_PATH = path.join(process.cwd(), ".automa-data", "automa.db");
-
 function resolveDbPath(): string {
   const configured = process.env.AUTOMA_DB_PATH?.trim();
-  return configured ? path.resolve(configured) : DEFAULT_DB_PATH;
+  if (configured) return path.resolve(configured);
+
+  // Serverless platforms (Vercel / AWS Lambda) mount process.cwd() read-only.
+  // Fall back to /tmp so demo/beta auth flows run without crashing.
+  // NOTE: /tmp is ephemeral across cold starts — configure a hosted DB (e.g. Postgres via DATABASE_URL)
+  // for durable production persistence.
+  if (process.env.VERCEL === "1" || process.env.AWS_LAMBDA_FUNCTION_NAME) {
+    return path.join(os.tmpdir(), "automa-data", "automa.db");
+  }
+
+  return path.join(process.cwd(), ".automa-data", "automa.db");
 }
 
 const SCHEMA_SQL = `
