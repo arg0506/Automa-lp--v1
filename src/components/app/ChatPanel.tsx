@@ -5,17 +5,22 @@ import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   ArrowUp,
+  Bot,
   Check,
+  Copy,
   ExternalLink,
   Eye,
   EyeOff,
   KeyRound,
+  RefreshCw,
   RotateCcw,
+  ShieldCheck,
   Trash2,
   Wallet,
   X,
 } from "lucide-react";
 import AutomaLogo from "@/components/ui/AutomaLogo";
+import { useDialogA11y } from "./useDialogA11y";
 import {
   DEFAULT_BYOK_MODELS,
   type ByokConfig,
@@ -73,17 +78,39 @@ const PROVIDER_META: Record<
   },
 };
 
-const SUGGESTIONS = [
-  "What is my balance?",
-  "Sync my wallets",
-  "Show pending approvals",
-  "List my agents",
-];
+const SUGGESTION_CARDS = [
+  {
+    title: "Check balance",
+    prompt: "What is my balance?",
+    icon: Wallet,
+    tint: "bg-[#68A8A0]/14 text-[#1E564F] ring-[#68A8A0]/25 dark:text-[#9DD1CA]",
+  },
+  {
+    title: "Sync wallets",
+    prompt: "Sync my wallets",
+    icon: RefreshCw,
+    tint: "bg-[#8FA4DC]/16 text-[#344A7E] ring-[#8FA4DC]/28 dark:text-[#B8C7F0]",
+  },
+  {
+    title: "Pending approvals",
+    prompt: "Show pending approvals",
+    icon: ShieldCheck,
+    tint: "bg-[#E5B7D5]/22 text-[#7A3F67] ring-[#C27DAE]/28 dark:text-[#ECCBE0]",
+  },
+  {
+    title: "Active agents",
+    prompt: "List my agents",
+    icon: Bot,
+    tint: "bg-[#4DA2FF]/12 text-[#23548E] ring-[#4DA2FF]/22 dark:text-[#9DC8FA]",
+  },
+] as const;
 
 function loadStoredByok(): ByokConfig | null {
   if (typeof window === "undefined") return null;
   try {
-    const raw = window.localStorage.getItem(BYOK_STORAGE_KEY);
+    // Scrub legacy plaintext localStorage entry so keys stay scoped to this tab session
+    window.localStorage.removeItem(BYOK_STORAGE_KEY);
+    const raw = window.sessionStorage.getItem(BYOK_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<ByokConfig>;
     if (
@@ -127,6 +154,35 @@ export function ChatPanel({
   const [draftBaseUrl, setDraftBaseUrl] = useState("https://openrouter.ai/api/v1");
   const [showKeyText, setShowKeyText] = useState(false);
   const [testingKey, setTestingKey] = useState(false);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  const keyModalRef = useDialogA11y<HTMLDivElement>(keyModalOpen, () =>
+    setKeyModalOpen(false),
+  );
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
+
+  const handleCopyMessage = async (id: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedMsgId(id);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(
+        () => setCopiedMsgId((cur) => (cur === id ? null : cur)),
+        1500,
+      );
+    } catch {
+      onToast("Could not access clipboard.", "error");
+    }
+  };
 
   const msgCounterRef = useRef(0);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -202,7 +258,8 @@ export function ChatPanel({
         throw new Error(json.error || "API key verification failed.");
       }
 
-      window.localStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(candidate));
+      window.sessionStorage.setItem(BYOK_STORAGE_KEY, JSON.stringify(candidate));
+      window.localStorage.removeItem(BYOK_STORAGE_KEY);
       setByok(candidate);
       setKeyModalOpen(false);
       onToast(`Connected ${PROVIDER_META[candidate.provider].label} (${candidate.model}).`);
@@ -218,6 +275,7 @@ export function ChatPanel({
 
   const handleClearByok = () => {
     try {
+      window.sessionStorage.removeItem(BYOK_STORAGE_KEY);
       window.localStorage.removeItem(BYOK_STORAGE_KEY);
     } catch {
       // ignore
@@ -306,6 +364,7 @@ export function ChatPanel({
             recipient: proposal.recipient,
             amountNear: proposal.amountNear,
             purpose: proposal.purpose,
+            idempotencyKey: `chat-${msgId}`,
           },
         }),
       });
@@ -351,120 +410,166 @@ export function ChatPanel({
   };
 
   return (
-    <div className="mx-auto flex h-[calc(100dvh-206px)] min-h-[500px] max-w-[780px] flex-col md:h-[calc(100vh-166px)]">
-      {/* Minimal top strip: BYOK status & New Chat */}
-      <div className="mb-3 flex items-center justify-between gap-2 px-1">
-        <button
-          type="button"
-          onClick={openKeyModal}
-          className="inline-flex items-center gap-2 rounded-full border border-black/[0.09] bg-white px-3.5 py-1.5 text-[12px] font-medium text-[#2E3637] shadow-[0_6px_18px_-14px_rgba(18,26,27,0.22)] transition-all hover:-translate-y-px hover:border-black/[0.2] dark:border-white/[0.12] dark:bg-[#1D2425] dark:text-[#DCE2E2] dark:hover:border-white/[0.24]"
-        >
-          <span
-            className={`h-1.5 w-1.5 rounded-full ${
-              byok ? "bg-[#68A8A0]" : "bg-[#9CA6A8]"
-            }`}
-          />
-          <KeyRound className="h-3 w-3 opacity-75" />
-          {byok ? (
-            <span className="max-w-[180px] truncate">
-              {PROVIDER_META[byok.provider].label} ·{" "}
-              <span className="font-mono text-[11px] opacity-75">
-                {byok.model}
-              </span>
-            </span>
-          ) : (
-            <span>Bring your API key</span>
-          )}
-        </button>
+    <div className="mx-auto flex h-[calc(100dvh-190px)] min-h-[540px] max-w-[820px] flex-col overflow-hidden rounded-[26px] border border-black/[0.07] bg-white/85 shadow-[0_24px_70px_-34px_rgba(18,26,27,0.18)] backdrop-blur-md dark:border-white/[0.08] dark:bg-[#171D1F]/90 md:h-[calc(100vh-154px)]">
+      {/* Refined top header bar */}
+      <div className="flex items-center justify-between gap-3 border-b border-black/[0.06] px-5 py-3.5 dark:border-white/[0.07] sm:px-6">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#F5F5F3] ring-1 ring-black/[0.06] dark:bg-[#21282A] dark:ring-white/[0.1]">
+            <AutomaLogo size={18} variant="auto" />
+          </span>
+          <div className="min-w-0">
+            <div className="flex items-center gap-2 text-[13.5px] font-medium tracking-[-0.01em] text-[#111516] dark:text-[#F0F0EF]">
+              <span>Automa Assistant</span>
+              <span
+                aria-hidden="true"
+                className={`h-1.5 w-1.5 rounded-full ${
+                  byok ? "bg-[#68A8A0]" : "bg-[#8FA4DC]"
+                }`}
+              />
+            </div>
+            <p className="truncate text-[11px] text-[#788081]">
+              {byok
+                ? `${PROVIDER_META[byok.provider].label} · ${byok.model}`
+                : "Built-in treasury parser · Bring your own LLM key anytime"}
+            </p>
+          </div>
+        </div>
 
-        {messages.length > 0 && (
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
-            onClick={() => setMessages([])}
-            className="inline-flex items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-medium text-[#6B7475] transition-colors hover:bg-black/[0.04] hover:text-[#1D2425] dark:text-[#9CA6A8] dark:hover:bg-white/[0.06] dark:hover:text-white"
+            onClick={openKeyModal}
+            className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.09] bg-[#FAFAF9] px-3 py-1.5 text-[11.5px] font-medium text-[#2E3637] transition-colors hover:border-black/[0.2] hover:bg-white dark:border-white/[0.1] dark:bg-white/[0.05] dark:text-[#DCE2E2] dark:hover:bg-white/[0.09]"
           >
-            <RotateCcw className="h-3 w-3" />
-            New chat
+            <KeyRound className="h-3 w-3 opacity-75" />
+            <span className="hidden sm:inline">
+              {byok ? "API Key" : "Connect AI key"}
+            </span>
           </button>
-        )}
+
+          {messages.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setMessages([])}
+              title="Start a new chat"
+              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11.5px] font-medium text-[#6B7475] transition-colors hover:bg-black/[0.04] hover:text-[#111516] dark:text-[#9CA6A8] dark:hover:bg-white/[0.06] dark:hover:text-white"
+            >
+              <RotateCcw className="h-3 w-3" />
+              <span className="hidden sm:inline">New</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Scrollable conversation stage */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto px-1 pb-6 [scrollbar-width:thin]"
+        className="flex-1 overflow-y-auto px-5 py-6 [scrollbar-width:thin] sm:px-7"
       >
         {messages.length === 0 ? (
           <motion.div
             initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="flex h-full flex-col items-center justify-center py-6 text-center sm:py-10"
+            transition={{ duration: 0.38, ease: [0.22, 1, 0.36, 1] }}
+            className="flex h-full flex-col items-center justify-center py-4 text-center"
           >
-            {/* Seamless floating bespoke coin ring */}
             <motion.div
-              animate={{ y: [0, -5, 0] }}
+              animate={{ y: [0, -4, 0] }}
               transition={{ duration: 5.5, repeat: Infinity, ease: "easeInOut" }}
-              className="relative mb-6 h-[176px] w-[176px] select-none sm:h-[200px] sm:w-[200px]"
+              className="relative mb-5 h-[132px] w-[132px] select-none sm:h-[148px] sm:w-[148px]"
             >
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute -inset-6 rounded-full bg-[radial-gradient(circle,rgba(104,168,160,0.18)_0%,rgba(143,164,220,0.14)_42%,rgba(229,183,213,0.10)_68%,transparent_80%)] blur-xl"
+              />
               <Image
                 src="/automa-premium-ring.jpg"
-                alt="Automa gunmetal settlement coin ring"
+                alt="Automa metallic coin ring"
                 fill
                 priority
                 unoptimized
-                className="object-contain mix-blend-multiply dark:opacity-90 dark:mix-blend-screen dark:invert-[0.92]"
+                className="relative object-contain mix-blend-multiply dark:opacity-85 dark:mix-blend-screen dark:invert-[0.92]"
               />
             </motion.div>
 
-            <h1 className="font-serif text-[clamp(2rem,4vw,2.85rem)] font-normal leading-[1.06] tracking-[-0.025em]">
-              Ask Automa to move funds.
+            <h1 className="font-serif text-[clamp(1.9rem,3.6vw,2.55rem)] font-normal leading-[1.08] tracking-[-0.025em]">
+              What would you like to move?
             </h1>
-            <p className="mt-3 max-w-[440px] px-2 text-[14px] leading-[1.55] text-[#6B7475] dark:text-[#9CA6A8]">
-              {byok
-                ? `Connected with your ${PROVIDER_META[byok.provider].label} key. Every transfer pauses for your explicit confirmation before signing.`
-                : "Connect your own OpenAI, Anthropic, Gemini, or OpenRouter key for full AI chat — or run direct treasury commands right away."}
+            <p className="mt-2.5 max-w-[420px] text-[13.5px] leading-[1.55] text-[#6B7475] dark:text-[#9CA6A8]">
+              Check balances, review policies, or prepare transfers — every on-chain spend pauses for your confirmation.
             </p>
 
-            <div className="mt-7 flex flex-wrap items-center justify-center gap-2 px-2">
-              {SUGGESTIONS.map((s) => (
-                <button
-                  key={s}
-                  type="button"
-                  onClick={() => void sendMessage(s)}
-                  className="rounded-full border border-black/[0.09] bg-white px-4 py-2 text-[12.5px] font-medium text-[#2E3637] shadow-[0_6px_16px_-14px_rgba(18,26,27,0.18)] transition-all hover:-translate-y-0.5 hover:border-black/[0.22] dark:border-white/[0.12] dark:bg-[#1D2425] dark:text-[#DCE2E2] dark:hover:border-white/[0.24]"
-                >
-                  {s}
-                </button>
-              ))}
+            {/* Clean 2x2 interactive prompt grid */}
+            <div className="mt-7 grid w-full max-w-[540px] grid-cols-1 gap-2.5 text-left sm:grid-cols-2">
+              {SUGGESTION_CARDS.map((card) => {
+                const Icon = card.icon;
+                return (
+                  <button
+                    key={card.title}
+                    type="button"
+                    onClick={() => void sendMessage(card.prompt)}
+                    className="group flex items-start gap-3 rounded-[16px] border border-black/[0.07] bg-[#FAFAF9] p-3.5 transition-all hover:-translate-y-0.5 hover:border-black/[0.16] hover:bg-white hover:shadow-[0_10px_24px_-16px_rgba(18,26,27,0.2)] dark:border-white/[0.08] dark:bg-white/[0.03] dark:hover:border-white/[0.18] dark:hover:bg-white/[0.06]"
+                  >
+                    <span
+                      className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ring-1 transition-transform group-hover:scale-105 ${card.tint}`}
+                    >
+                      <Icon className="h-3.5 w-3.5" />
+                    </span>
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-medium text-[#1D2425] dark:text-[#F0F0EF]">
+                        {card.title}
+                      </div>
+                      <div className="mt-0.5 truncate text-[11.5px] text-[#788081]">
+                        {card.prompt}
+                      </div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </motion.div>
         ) : (
-          <div className="space-y-6 py-4">
+          <div className="space-y-6 py-2">
             {messages.map((m) => (
               <motion.div
                 key={m.id}
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
-                transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}
-                className={`flex ${m.role === "user" ? "justify-end" : "items-start gap-3"}`}
+                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                className={`group flex ${m.role === "user" ? "justify-end" : "items-start gap-3"}`}
               >
                 {m.role === "assistant" && (
-                  <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white shadow-sm dark:border-white/[0.12] dark:bg-[#1E2426]">
-                    <AutomaLogo size={20} variant="auto" />
+                  <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F5F5F3] ring-1 ring-black/[0.06] dark:bg-[#21282A] dark:ring-white/[0.1]">
+                    <AutomaLogo size={16} variant="auto" />
                   </span>
                 )}
 
                 <div
                   className={
                     m.role === "user"
-                      ? "max-w-[85%] rounded-[20px] bg-[#1D2425] px-4.5 py-2.5 text-[14px] leading-[1.55] text-[#F5F5F3] dark:bg-[#F0F0EF] dark:text-[#151A1B] sm:max-w-[76%]"
-                      : "min-w-0 max-w-[90%] space-y-3 pt-1 sm:max-w-[86%]"
+                      ? "max-w-[82%] rounded-[20px] rounded-br-[6px] bg-[#14191A] px-4.5 py-2.5 text-[14px] leading-[1.55] text-[#F5F5F3] shadow-sm dark:bg-[#F0F0EF] dark:text-[#111516] sm:max-w-[74%]"
+                      : "min-w-0 max-w-[90%] space-y-3 pt-0.5 sm:max-w-[84%]"
                   }
                 >
-                  <p className="whitespace-pre-line break-words text-[14px] leading-[1.6] text-inherit">
-                    {m.text}
-                  </p>
+                  <div className="flex items-start gap-2">
+                    <p className="whitespace-pre-line break-words text-[14px] leading-[1.65] text-inherit">
+                      {m.text}
+                    </p>
+                    {m.role === "assistant" && (
+                      <button
+                        type="button"
+                        onClick={() => void handleCopyMessage(m.id, m.text)}
+                        aria-label="Copy response"
+                        className="mt-0.5 shrink-0 rounded-md p-1 text-[#8C9495] opacity-0 transition-opacity hover:bg-black/[0.04] hover:text-[#111516] group-hover:opacity-100 dark:hover:bg-white/[0.06] dark:hover:text-white"
+                      >
+                        {copiedMsgId === m.id ? (
+                          <Check className="h-3.5 w-3.5 text-[#4A938A]" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    )}
+                  </div>
 
                   {m.role === "assistant" && m.engineMode === "byok" && m.model && (
                     <p className="font-mono text-[10.5px] uppercase tracking-[0.06em] text-[#788081]">
@@ -593,13 +698,16 @@ export function ChatPanel({
 
             {busy && (
               <div className="flex items-center gap-3">
-                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-black/[0.08] bg-white dark:border-white/[0.12] dark:bg-[#1E2426]">
-                  <AutomaLogo size={20} variant="auto" />
+                <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#F5F5F3] ring-1 ring-black/[0.06] dark:bg-[#21282A] dark:ring-white/[0.1]">
+                  <AutomaLogo size={16} variant="auto" />
                 </span>
-                <div className="flex items-center gap-1.5 py-2">
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#68A8A0] [animation-delay:-0.2s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#C27DAE] [animation-delay:-0.1s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#8E989A]" />
+                <div className="flex items-center gap-2 rounded-full bg-[#F7F7F6] px-3.5 py-1.5 text-[12px] text-[#6B7475] dark:bg-white/[0.05] dark:text-[#9CA6A8]">
+                  <span className="flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#68A8A0] [animation-delay:-0.2s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#8FA4DC] [animation-delay:-0.1s]" />
+                    <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-[#C27DAE]" />
+                  </span>
+                  <span>Thinking…</span>
                 </div>
               </div>
             )}
@@ -607,56 +715,67 @@ export function ChatPanel({
         )}
       </div>
 
-      {/* Floating minimalist composer */}
-      <form
-        onSubmit={handleSubmit}
-        className="rounded-[22px] border border-black/[0.09] bg-white p-2.5 shadow-[0_20px_50px_-24px_rgba(18,26,27,0.22)] transition-shadow focus-within:border-black/[0.18] focus-within:shadow-[0_24px_56px_-22px_rgba(18,26,27,0.28)] dark:border-white/[0.12] dark:bg-[#1D2425] dark:focus-within:border-white/[0.24]"
-      >
-        <div className="flex items-center gap-2">
-          <input
-            value={input}
-            onChange={(e) => setInput(e.target.value)}
-            placeholder='Ask anything or "send 0.01 NEAR to receiver.testnet"'
-            className="min-w-0 flex-1 bg-transparent px-3 py-2 text-[14px] outline-none placeholder-[#8C9495] dark:placeholder-[#727E80]"
-          />
-          <motion.button
-            type="submit"
-            whileTap={{ scale: 0.94 }}
-            disabled={busy || !input.trim()}
-            aria-label="Send message"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#1D2425] text-[#F5F5F3] transition-opacity hover:bg-[#0D1112] disabled:opacity-35 dark:bg-[#F0F0EF] dark:text-[#151A1B]"
-          >
-            <ArrowUp className="h-4 w-4 stroke-[2.2]" />
-          </motion.button>
-        </div>
-
-        <div className="mt-1.5 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.05] px-3 pt-2 text-[11.5px] text-[#788081] dark:border-white/[0.07]">
-          <div className="flex items-center gap-2">
-            {wallets.length > 0 ? (
-              <select
-                value={walletId || wallets[0]?.id}
-                onChange={(e) => setWalletId(e.target.value)}
-                className="max-w-[200px] truncate bg-transparent font-mono text-[11px] text-[#4E5657] outline-none dark:text-[#B4BCBE]"
-              >
-                {wallets.map((w) => (
-                  <option key={w.id} value={w.id}>
-                    {w.name} ({w.availableNear} NEAR)
-                  </option>
-                ))}
-              </select>
-            ) : (
-              <button
-                type="button"
-                onClick={onConnectWallet}
-                className="text-[11.5px] font-medium text-[#1D2425] underline underline-offset-2 dark:text-[#F0F0EF]"
-              >
-                Connect wallet to send
-              </button>
-            )}
+      {/* Docked floating composer */}
+      <div className="border-t border-black/[0.05] bg-[#FAFAF9]/90 px-4 py-3.5 dark:border-white/[0.06] dark:bg-[#141A1B]/85 sm:px-5">
+        <form
+          onSubmit={handleSubmit}
+          className="rounded-[20px] border border-black/[0.09] bg-white p-2 shadow-[0_12px_32px_-20px_rgba(18,26,27,0.2)] transition-all focus-within:border-black/[0.2] focus-within:shadow-[0_14px_36px_-18px_rgba(18,26,27,0.26)] dark:border-white/[0.11] dark:bg-[#1C2325] dark:focus-within:border-white/[0.24]"
+        >
+          <div className="flex items-end gap-2">
+            <textarea
+              rows={1}
+              aria-label="Message Automa Assistant"
+              value={input}
+              onChange={(e) => setInput(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter" && !e.shiftKey) {
+                  e.preventDefault();
+                  void sendMessage();
+                }
+              }}
+              placeholder='Message Automa or "send 0.01 NEAR to receiver.testnet"'
+              className="max-h-28 min-h-[40px] min-w-0 flex-1 resize-none bg-transparent px-3 py-2 text-[14px] leading-[1.45] outline-none placeholder-[#8C9495] dark:placeholder-[#727E80]"
+            />
+            <motion.button
+              type="submit"
+              whileTap={{ scale: 0.92 }}
+              disabled={busy || !input.trim()}
+              aria-label="Send message"
+              className="mb-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[#173634] via-[#213347] to-[#3A2740] text-[#F5F5F3] shadow-sm transition-all hover:brightness-115 disabled:opacity-30 dark:from-[#9DD1CA] dark:via-[#B8C7F0] dark:to-[#ECCBE0] dark:text-[#111516]"
+            >
+              <ArrowUp className="h-4 w-4 stroke-[2.2]" />
+            </motion.button>
           </div>
-          <span className="hidden sm:inline">Owner confirms every transfer</span>
-        </div>
-      </form>
+
+          <div className="mt-1 flex flex-wrap items-center justify-between gap-2 border-t border-black/[0.05] px-3 pt-2 text-[11px] text-[#788081] dark:border-white/[0.06]">
+            <div className="flex items-center gap-2">
+              {wallets.length > 0 ? (
+                <select
+                  aria-label="Active NEAR wallet"
+                  value={walletId || wallets[0]?.id}
+                  onChange={(e) => setWalletId(e.target.value)}
+                  className="max-w-[200px] truncate bg-transparent font-mono text-[11px] text-[#4E5657] outline-none dark:text-[#B4BCBE]"
+                >
+                  {wallets.map((w) => (
+                    <option key={w.id} value={w.id}>
+                      {w.name} ({w.availableNear} NEAR)
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <button
+                  type="button"
+                  onClick={onConnectWallet}
+                  className="text-[11px] font-medium text-[#1D2425] underline underline-offset-2 dark:text-[#F0F0EF]"
+                >
+                  Connect wallet to send
+                </button>
+              )}
+            </div>
+            <span className="hidden sm:inline">Enter to send · Shift+Enter newline</span>
+          </div>
+        </form>
+      </div>
 
       {/* BYOK API Key Modal */}
       <AnimatePresence>
@@ -672,7 +791,10 @@ export function ChatPanel({
             />
             <motion.div
               key="byok-modal"
+              ref={keyModalRef}
+              tabIndex={-1}
               role="dialog"
+              aria-modal="true"
               aria-label="Bring your own AI API key"
               initial={{ opacity: 0, y: 20, scale: 0.98 }}
               animate={{ opacity: 1, y: 0, scale: 1 }}
@@ -686,7 +808,7 @@ export function ChatPanel({
                     Bring your API key
                   </h2>
                   <p className="mt-1.5 text-[12.5px] leading-[1.5] text-[#6B7475] dark:text-[#9CA6A8]">
-                    Stored only in your browser&apos;s local storage — never saved to Automa&apos;s database.
+                    Stored only in this tab&apos;s session storage (cleared when the tab closes) — never saved to Automa&apos;s database.
                   </p>
                 </div>
                 <button
