@@ -1445,9 +1445,13 @@ export function AutomaWorkspace() {
                         <button
                           type="button"
                           onClick={async () => {
-                            await navigator.clipboard.writeText(curlSnippet);
-                            setCopiedCurl(true);
-                            setTimeout(() => setCopiedCurl(false), 1600);
+                            try {
+                              await navigator.clipboard.writeText(curlSnippet);
+                              setCopiedCurl(true);
+                              window.setTimeout(() => setCopiedCurl(false), 1600);
+                            } catch {
+                              showToast("Could not access clipboard.", "error");
+                            }
                           }}
                           className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1 text-[11.5px] text-[#DCE2E2] hover:bg-white/[0.14]"
                         >
@@ -1457,6 +1461,36 @@ export function AutomaWorkspace() {
                       </div>
                       <pre className="mt-4 overflow-x-auto font-mono text-[11.5px] leading-[1.65] text-[#DCE2E2]">
                         {curlSnippet}
+                      </pre>
+                    </div>
+                    <div className="rounded-[22px] border border-[#68A8A0]/25 bg-gradient-to-br from-[#F5FAF9] via-[#F2F4FB] to-[#FAF3F7] p-6 text-[#1D2425] dark:border-[#68A8A0]/25 dark:from-[#182221] dark:via-[#191F28] dark:to-[#221A22] dark:text-[#F0F0EF]">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div>
+                          <span className="text-[11px] font-medium uppercase tracking-[0.12em] text-[#1E564F] dark:text-[#9DD1CA]">
+                            Automa CLI · Bring Your Own API Key
+                          </span>
+                          <h3 className="mt-1 font-serif text-[22px] font-normal tracking-[-0.015em]">
+                            Terminal agent for Automa
+                          </h3>
+                        </div>
+                        <span className="rounded-full border border-black/[0.08] bg-white/80 px-3 py-1 font-mono text-[11px] dark:border-white/[0.12] dark:bg-white/[0.06]">
+                          ~/.automa/config.json · 0600
+                        </span>
+                      </div>
+                      <p className="mt-2 max-w-[620px] text-[13px] leading-[1.55] text-[#4E5657] dark:text-[#B4BCBE]">
+                        Run a Claude Code–style terminal session with Anthropic, OpenAI, Gemini, or OpenRouter. Inspect live balances, check USD caps, and approve policy-gated payments interactively.
+                      </p>
+                      <pre className="mt-4 overflow-x-auto rounded-[14px] border border-black/[0.08] bg-[#161B1C] p-4 font-mono text-[11.5px] leading-[1.7] text-[#E6ECEC] dark:border-white/[0.1]">
+{`# 1. Configure your LLM API key + optional agent key
+npm run cli -- config
+
+# 2. Launch interactive session
+npm run cli
+
+# Or run one-shot live commands
+npm run cli -- status
+npm run cli -- prices
+npm run cli -- balance eip155:8453 0x000000000000000000000000000000000000dEaD USDC`}
                       </pre>
                     </div>
                   </div>
