@@ -1,59 +1,45 @@
 # Automa CLI
 
-A Claude Code–style terminal agent for **Automa** — configure it with your own LLM API key (**Anthropic Claude**, **OpenAI**, **Google Gemini**, or any OpenAI-compatible endpoint such as OpenRouter / Groq / Ollama).
+A Claude Code–style terminal agent for **Automa** featuring the official pixel-sampled Automa logo, stippled particle horizon UI, bring-your-own LLM API key (**Anthropic**, **OpenAI**, **Gemini**, **OpenRouter**), and **real on-chain NEAR transactions** directly from your terminal (plus policy-gated Agent API payments via `/pay`).
 
 ## Quick Start
 
 ```bash
-# Run interactive setup wizard (writes ~/.automa/config.json with mode 0600)
+# 1. Configure your LLM API key (saved to ~/.automa/config.json with mode 0600)
 npm run cli -- config
 
-# Launch the interactive Automa terminal session
+# 2. Import an existing NEAR FullAccess key OR generate a new testnet wallet
+npm run cli -- wallet setup
+
+# 3. Launch the interactive Automa terminal session
 npm run cli
 ```
 
-Or link the `automa` command globally:
+Or install the `automa` command locally:
 
 ```bash
 npm link
 automa
 ```
 
+## Real Transactions (`/send`, `/wallet`, `/policy`, `/history`)
+
+- **Direct on-chain NEAR transfers (`/send`):** Signs locally with `near-api-js` (`KeyPairSigner` + `FailoverRpcProvider`, `waitUntil: "FINAL"`). Your private key stays inside `~/.automa/config.json` (`0600`) and is **never sent to any LLM or server**.
+- **Local guardrails (`/policy set`):** Enforces exact `BigInt` yoctoNEAR per-tx caps, rolling 24h daily budgets (tracked in `~/.automa/ledger.json`), and optional recipient allowlists before every transfer.
+- **Explicit confirmation:** Both `/send` and AI-proposed transfers **always pause for `[y/N]` confirmation**.
+- **Agent API mode (`/pay`):** Still available if you use a server-issued `aut_test_...` agent key against `POST /api/v1/payments/requests`.
+
 ## One-Shot Commands
 
 ```bash
+automa config
+automa wallet [setup]
+automa send 0.05 receiver.testnet "API credits"
+automa history
 automa status
-automa chains
-automa chains evm
+automa chains [family]
 automa prices
 automa balance eip155:8453 0xd8dA6BF26964aF9D7eEd9e03E53415D37aA96045 USDC
 automa tx eip155:1 0x...
-automa ask "Check live NEAR and SOL prices and see if 12.50 USDC on Base fits a $50 cap"
+automa ask "Check my wallet balance and live NEAR price"
 ```
-
-## Interactive Slash Commands
-
-| Command | Action |
-|---|---|
-| `/config` | Configure provider, API key, model, Automa server URL, and optional Agent Key |
-| `/config show` | View current config (secrets masked) |
-| `/config reset` | Delete `~/.automa/config.json` |
-| `/model <name>` | Hot-swap active LLM model |
-| `/status` | Live health, persistence mode, and oracle status |
-| `/chains [family]` | List all 15 supported network configs |
-| `/prices [refresh]` | Live CoinGecko / Coinbase USD oracle prices |
-| `/balance <chainId> <address> [asset]` | Live on-chain balance & fee estimate |
-| `/tx <chainId> <txHash>` | Live transaction finality check |
-| `/budget <chain> <asset> <amt> <cap> <day> [spent]` | Fail-closed USD budget preview |
-| `/pay <amount> <recipient> [purpose]` | Policy-gated payment request (**requires `[y/N]` confirmation**) |
-| `/clear` | Clear terminal and reset conversation |
-| `/help` | Show command reference |
-
-## Environment Overrides
-
-- `AUTOMA_CLI_PROVIDER` (`anthropic` | `openai` | `gemini` | `openai_compatible`)
-- `AUTOMA_CLI_API_KEY` (or `ANTHROPIC_API_KEY`, `OPENAI_API_KEY`, `GEMINI_API_KEY`)
-- `AUTOMA_CLI_MODEL`
-- `AUTOMA_CLI_BASE_URL`
-- `AUTOMA_API_URL` (defaults to `https://automa-landing-omega.vercel.app`)
-- `AUTOMA_AGENT_KEY` (`aut_test_...` for `/pay` policy-gated requests)

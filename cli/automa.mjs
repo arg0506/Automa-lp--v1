@@ -12,6 +12,16 @@ import os from "node:os";
 import path from "node:path";
 import readline from "node:readline/promises";
 import { stdin as input, stdout as output } from "node:process";
+import {
+  evaluateLocalPolicy,
+  fetchNearAccountState,
+  formatNearYocto,
+  generateLocalNearWallet,
+  loadLedger,
+  parseNearYocto,
+  sendRealNearTransfer,
+  verifyAndImportNearWallet,
+} from "./wallet.mjs";
 
 const VERSION = "0.1.0";
 const CONFIG_DIR = path.join(os.homedir(), ".automa");
@@ -134,6 +144,8 @@ function getEffectiveConfig() {
     ),
     agentKey: process.env.AUTOMA_AGENT_KEY || saved.agentKey || "",
     defaultChain: saved.defaultChain || "near:testnet",
+    wallet: saved.wallet || null,
+    policy: saved.policy || null,
   };
 }
 
@@ -270,7 +282,7 @@ function renderBannerText(cfg, width, phase = 0) {
     gradientRule(width),
     ...horizon,
     gradientRule(width),
-    `  ${c.dim}ask naturally, or type${c.reset} ${c.plum}/help${c.reset} ${c.dim}·${c.reset} ${c.plum}/config${c.reset} ${c.dim}·${c.reset} ${c.plum}/prices${c.reset} ${c.dim}·${c.reset} ${c.plum}/chains${c.reset}`,
+    `  ${c.dim}ask naturally, or type${c.reset} ${c.plum}/wallet${c.reset} ${c.dim}·${c.reset} ${c.plum}/send${c.reset} ${c.dim}·${c.reset} ${c.plum}/policy${c.reset} ${c.dim}·${c.reset} ${c.plum}/config${c.reset} ${c.dim}·${c.reset} ${c.plum}/help${c.reset}`,
     "",
   ];
 }
@@ -303,22 +315,30 @@ function printHelp() {
   console.log(`
 ${c.bold}Commands${c.reset}
   ${c.plum}/help${c.reset}                                      Show this help
-  ${c.plum}/config${c.reset}                                    Configure provider, API key, model, server & agent key
-  ${c.plum}/config show${c.reset}                               Show current configuration (secrets masked)
-  ${c.plum}/config reset${c.reset}                              Delete saved ~/.automa/config.json
-  ${c.plum}/model <name>${c.reset}                              Switch active LLM model
+  ${c.plum}/config${c.reset}                                    Configure LLM provider, API key, model & server
+  ${c.plum}/wallet${c.reset}                                    Show connected NEAR wallet & live balance
+  ${c.plum}/wallet setup${c.reset}                              Import FullAccess key or generate new testnet wallet
+  ${c.plum}/wallet remove${c.reset}                             Remove saved local wallet from ~/.automa/config.json
+  ${c.plum}/policy${c.reset}                                    View local spending guardrails (cap, 24h budget, allowlist)
+  ${c.plum}/policy set${c.reset}                                Edit local spending guardrails
+  ${c.plum}/send <amount> <recipient> [purpose]${c.reset}       Sign & broadcast REAL on-chain NEAR tx (confirms [y/N])
+  ${c.plum}/history${c.reset}                                   Show local transaction ledger (~/.automa/ledger.json)
+  ${c.plum}/pay <amount> <recipient> [purpose]${c.reset}        Submit policy-gated agent API payment (confirms [y/N])
   ${c.plum}/status${c.reset}                                    Live backend health & oracle status
   ${c.plum}/chains [family]${c.reset}                           List supported networks (near|evm|svm|utxo|move)
   ${c.plum}/prices [refresh]${c.reset}                          Show live USD oracle prices
   ${c.plum}/balance <chainId> <address> [asset]${c.reset}       Inspect live on-chain balance & fee
   ${c.plum}/tx <chainId> <txHash>${c.reset}                     Check live transaction finality
   ${c.plum}/budget <chain> <asset> <amt> <cap> <day> [spent]${c.reset}  Preview fail-closed USD policy check
-  ${c.plum}/pay <amount> <recipient> [purpose]${c.reset}        Submit policy-gated payment (confirms [y/N])
+  ${c.plum}/model <name>${c.reset}                              Switch active LLM model
   ${c.plum}/clear${c.reset}                                     Clear screen & reset conversation history
   ${c.plum}/exit${c.reset}                                      Quit Automa CLI
 
 ${c.bold}One-shot Usage${c.reset}
-  automa config                              Run interactive setup wizard
+  automa config                              Run interactive LLM setup wizard
+  automa wallet [setup]                      Show live wallet balance or set up local wallet
+  automa send <amount> <recipient> [purpose] Sign & broadcast real on-chain NEAR transfer
+  automa history                             Show local tx ledger
   automa status                              Check live Automa health
   automa chains [family]                     List 15 supported networks
   automa prices                              Print live USD prices
@@ -565,6 +585,191 @@ function renderPaymentResult(d) {
   if (d.explorer_url) console.log(`    ${c.dim}explorer${c.reset} ${d.explorer_url}`);
 }
 
+// ---------- Real Local NEAR Wallet, Policy & Direct Broadcast ----------
+
+async function runWalletWizard(rl) {
+  console.log(`\n${c.bold}Set Up Local NEAR Wallet${c.reset} ${c.dim}(saved to ${CONFIG_PATH} with mode 0600 — never sent to any LLM)${c.reset}\n`);
+  console.log("  1) Import existing NEAR Ed25519 FullAccess key (testnet or mainnet)");
+  console.log("  2) Generate a brand-new NEAR Testnet wallet\n");
+
+  const choice = (await rl.question("  Choice [1-2] (2): ")).trim() || "2";
+  const saved = loadConfig();
+
+  if (choice === "1") {
+    const netRaw = ((await rl.question("  Network [testnet/mainnet] (testnet): ")).trim() || "testnet").toLowerCase();
+    const network = netRaw === "mainnet" ? "mainnet" : "testnet";
+    const accountId = (await rl.question("  NEAR Account ID (e.g. alice.testnet): ")).trim();
+    const privateKey = (await rl.question("  Ed25519 Private Key (ed25519:...): ")).trim();
+    console.log(`  ${c.dim}Verifying FullAccess key on NEAR ${network}…${c.reset}`);
+    const verified = await verifyAndImportNearWallet({ accountId, privateKey, network });
+    saved.wallet = {
+      accountId: verified.accountId,
+      network: verified.network,
+      publicKey: verified.publicKey,
+      privateKey: verified.privateKey,
+    };
+    saveConfig(saved);
+    console.log(`\n  ${c.green}✓${c.reset} Connected ${c.bold}${verified.accountId}${c.reset} (${verified.network})`);
+    console.log(`    ${c.slate}balance${c.reset}   ${verified.state.balanceNear} NEAR`);
+    console.log(`    ${c.slate}spendable${c.reset} ${verified.state.spendableNear} NEAR\n`);
+    return saved.wallet;
+  }
+
+  const created = generateLocalNearWallet("testnet");
+  saved.wallet = {
+    accountId: created.accountId,
+    network: created.network,
+    publicKey: created.publicKey,
+    privateKey: created.privateKey,
+  };
+  saveConfig(saved);
+  console.log(`\n  ${c.green}✓${c.reset} Created brand-new NEAR Testnet wallet:`);
+  console.log(`    ${c.slate}account${c.reset}  ${c.bold}${created.accountId}${c.reset}`);
+  console.log(`    ${c.slate}pubkey${c.reset}   ${created.publicKey}`);
+  console.log(`    ${c.slate}faucet${c.reset}   ${created.faucetUrl}`);
+  console.log(`    ${c.slate}explorer${c.reset} ${created.explorerUrl}`);
+  console.log(`  ${c.dim}Private key saved locally with chmod 0600. Fund via faucet, then run /send.${c.reset}\n`);
+  return saved.wallet;
+}
+
+async function showLocalWallet(cfg) {
+  if (!cfg.wallet?.accountId) {
+    console.log(`  ${c.amber}◦${c.reset} No local wallet connected yet. Run ${c.plum}/wallet setup${c.reset} to import or generate one.\n`);
+    return;
+  }
+  logTool("near_rpc", `${cfg.wallet.accountId} (${cfg.wallet.network})`);
+  const st = await fetchNearAccountState(cfg.wallet.accountId, cfg.wallet.network);
+  console.log(`\n  ${c.bold}${cfg.wallet.accountId}${c.reset} ${c.dim}(${cfg.wallet.network})${c.reset}`);
+  console.log(`    ${c.slate}pubkey${c.reset}    ${cfg.wallet.publicKey}`);
+  console.log(`    ${c.slate}key${c.reset}       ${maskSecret(cfg.wallet.privateKey)}`);
+  console.log(`    ${c.slate}balance${c.reset}   ${c.teal}${st.balanceNear} NEAR${c.reset}${st.exists ? "" : ` ${c.dim}(unfunded)${c.reset}`}`);
+  console.log(`    ${c.slate}spendable${c.reset} ${st.spendableNear} NEAR ${c.dim}(storage reserve ${st.storageReserveNear} NEAR)${c.reset}`);
+  console.log(`    ${c.slate}explorer${c.reset}  ${st.explorerUrl}`);
+  if (!st.exists && st.faucetUrl) {
+    console.log(`    ${c.slate}faucet${c.reset}    ${st.faucetUrl}`);
+  }
+  console.log("");
+}
+
+function renderLocalPolicy(policy) {
+  const p = policy || {};
+  console.log(`\n  ${c.bold}Local CLI Spending Policy${c.reset}`);
+  console.log(`    ${c.slate}max / tx${c.reset}   ${p.maxPerTxNear ? `${p.maxPerTxNear} NEAR` : `${c.dim}unlimited${c.reset}`}`);
+  console.log(`    ${c.slate}24h limit${c.reset}  ${p.dailyBudgetNear ? `${p.dailyBudgetNear} NEAR` : `${c.dim}unlimited${c.reset}`}`);
+  console.log(`    ${c.slate}allowlist${c.reset}  ${Array.isArray(p.allowlist) && p.allowlist.length > 0 ? p.allowlist.join(", ") : `${c.dim}any valid NEAR account${c.reset}`}`);
+  console.log(`  ${c.dim}edit with /policy set or clear with /policy reset${c.reset}\n`);
+}
+
+async function runPolicyWizard(rl) {
+  const saved = loadConfig();
+  const cur = saved.policy || {};
+  console.log(`\n${c.bold}Configure Local Spending Guardrails${c.reset} ${c.dim}(enforced before every /send)${c.reset}\n`);
+  const maxPerTx = (await rl.question(`  Max NEAR per tx (${cur.maxPerTxNear || "none"}): `)).trim();
+  const dailyBudget = (await rl.question(`  Max NEAR per 24h (${cur.dailyBudgetNear || "none"}): `)).trim();
+  const allowRaw = (await rl.question(`  Recipient allowlist, comma-separated (${(cur.allowlist || []).join(", ") || "any"}): `)).trim();
+
+  saved.policy = {
+    maxPerTxNear: maxPerTx === "none" ? null : maxPerTx || cur.maxPerTxNear || null,
+    dailyBudgetNear: dailyBudget === "none" ? null : dailyBudget || cur.dailyBudgetNear || null,
+    allowlist:
+      allowRaw === "any"
+        ? []
+        : allowRaw
+          ? allowRaw.split(",").map((s) => s.trim().toLowerCase()).filter(Boolean)
+          : cur.allowlist || [],
+  };
+  saveConfig(saved);
+  console.log(`\n  ${c.green}✓${c.reset} Saved local policy.\n`);
+  renderLocalPolicy(saved.policy);
+}
+
+function renderHistory() {
+  const items = loadLedger();
+  if (items.length === 0) {
+    console.log(`  ${c.dim}No local transactions yet. Run /send <amount> <recipient> after funding your wallet.${c.reset}\n`);
+    return;
+  }
+  console.log("");
+  for (const tx of items.slice(0, 15)) {
+    const dot =
+      tx.status === "confirmed" ? `${c.green}●` : tx.status === "failed" ? `${c.red}●` : `${c.amber}●`;
+    console.log(
+      `  ${dot}${c.reset} ${c.bold}${tx.amountNear} NEAR${c.reset} → ${tx.to} ${c.dim}(${tx.network} · ${tx.timestamp.slice(0, 19).replace("T", " ")})${c.reset}`,
+    );
+    if (tx.explorerUrl) console.log(`    ${c.dim}${tx.explorerUrl}${c.reset}`);
+  }
+  console.log("");
+}
+
+async function executeInteractiveSend(cfg, rl, { amount, recipient, purpose }) {
+  if (!cfg.wallet?.accountId || !cfg.wallet?.privateKey) {
+    console.log(`  ${c.amber}◦${c.reset} No local wallet configured. Run ${c.plum}/wallet setup${c.reset} first.\n`);
+    return { error: "No local wallet configured." };
+  }
+  const amountYocto = parseNearYocto(amount);
+  if (amountYocto === null || amountYocto <= BigInt(0)) {
+    console.log(`  ${c.red}✗${c.reset} Amount must be a positive NEAR decimal.\n`);
+    return { error: "Invalid amount." };
+  }
+
+  const network = cfg.wallet.network || "testnet";
+  const policyRes = evaluateLocalPolicy({
+    policy: cfg.policy,
+    amountYocto,
+    recipient,
+    network,
+  });
+
+  console.log("");
+  console.log(`  ${c.amber}▲ Confirm Real On-Chain Transfer${c.reset}`);
+  console.log(`    ${c.slate}from${c.reset}      ${cfg.wallet.accountId} (${network})`);
+  console.log(`    ${c.slate}to${c.reset}        ${recipient}`);
+  console.log(`    ${c.slate}amount${c.reset}    ${c.bold}${formatNearYocto(amountYocto)} NEAR${c.reset}`);
+  console.log(`    ${c.slate}purpose${c.reset}   ${purpose}`);
+  for (const ch of policyRes.checks) {
+    const ic = ch.ok ? `${c.green}✓${c.reset}` : `${c.red}✗${c.reset}`;
+    console.log(`    ${ic} ${ch.name}: ${c.dim}${ch.detail}${c.reset}`);
+  }
+
+  if (!policyRes.allowed) {
+    console.log(`\n  ${c.red}✗${c.reset} Blocked by local spending policy. Adjust with ${c.plum}/policy set${c.reset} if intended.\n`);
+    return { error: "Blocked by local policy." };
+  }
+
+  const ans = (await rl.question(`\n  ${c.bold}Sign & broadcast on NEAR ${network}? [y/N]${c.reset} `))
+    .trim()
+    .toLowerCase();
+  if (ans !== "y" && ans !== "yes") {
+    console.log(`  ${c.dim}Cancelled. Nothing was signed or broadcast.${c.reset}\n`);
+    return { cancelled: true };
+  }
+
+  try {
+    logTool("sign_and_send", `${amount} NEAR → ${recipient}`);
+    const rec = await sendRealNearTransfer({
+      accountId: cfg.wallet.accountId,
+      privateKey: cfg.wallet.privateKey,
+      network,
+      receiverId: recipient,
+      amountNear: amount,
+      purpose,
+      policy: cfg.policy,
+    });
+    const dot =
+      rec.status === "confirmed" ? `${c.green}●` : rec.status === "failed" ? `${c.red}●` : `${c.amber}●`;
+    console.log(`\n  ${dot}${c.reset} ${c.bold}${rec.status.toUpperCase()}${c.reset}  ${rec.amountNear} NEAR → ${rec.to}`);
+    console.log(`    ${c.slate}tx hash${c.reset}  ${rec.txHash}`);
+    console.log(`    ${c.slate}explorer${c.reset} ${rec.explorerUrl}`);
+    if (rec.errorMessage) console.log(`    ${c.red}error${c.reset}    ${rec.errorMessage}`);
+    console.log("");
+    return rec;
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : String(err);
+    console.log(`\n  ${c.red}✗${c.reset} Transfer failed: ${msg}\n`);
+    return { error: msg };
+  }
+}
+
 // ---------- Interactive Setup Wizard ----------
 
 async function runConfigWizard(rl) {
@@ -634,7 +839,10 @@ Available tools:
 - inspect_balance: { "chainId": string, "address": string, "asset"?: string }
 - check_tx: { "chainId": string, "txHash": string }
 - budget_check: { "chainId": string, "asset": string, "amount": string, "maxPerTxUsd": string, "dailyBudgetUsd": string, "spent24hUsd"?: string }
-- propose_payment: { "amount": string, "recipient": string, "purpose": string, "network"?: "testnet" | "mainnet" }
+- wallet_balance: {} (reads user's local connected NEAR wallet balance)
+- view_policy: {} (reads user's local CLI spending guardrails)
+- propose_send: { "amount": string, "recipient": string, "purpose": string } (direct real on-chain NEAR transfer from local wallet; requires interactive [y/N] confirmation)
+- propose_payment: { "amount": string, "recipient": string, "purpose": string, "network"?: "testnet" | "mainnet" } (agent API key payment)
 
 Rules:
 - When a user asks for live prices, balances, tx status, chains, or budget checks, emit the JSON tool call first so you answer with real data.
@@ -785,6 +993,38 @@ async function runAgentTurn(cfg, rl, history, userText) {
           spent24hUsd: toolCall.args.spent24hUsd ? String(toolCall.args.spent24hUsd) : "0",
         });
         break;
+      case "wallet_balance":
+        if (!cfg.wallet?.accountId) {
+          toolResult = { error: "No local wallet configured. Run /wallet setup first." };
+        } else {
+          logTool("wallet_balance", `${cfg.wallet.accountId} (${cfg.wallet.network})`);
+          const st = await fetchNearAccountState(cfg.wallet.accountId, cfg.wallet.network);
+          toolResult = {
+            accountId: cfg.wallet.accountId,
+            network: cfg.wallet.network,
+            exists: st.exists,
+            balanceNear: st.balanceNear,
+            storageReserveNear: st.storageReserveNear,
+            spendableNear: st.spendableNear,
+            explorerUrl: st.explorerUrl,
+          };
+        }
+        break;
+      case "view_policy":
+        logTool("view_policy", "local");
+        toolResult = cfg.policy || { maxPerTxNear: null, dailyBudgetNear: null, allowlist: [] };
+        break;
+      case "propose_send":
+        if (!rl) {
+          toolResult = { error: "Direct transfers require interactive [y/N] confirmation in the REPL." };
+        } else {
+          toolResult = await executeInteractiveSend(cfg, rl, {
+            amount: String(toolCall.args.amount || ""),
+            recipient: String(toolCall.args.recipient || ""),
+            purpose: String(toolCall.args.purpose || "CLI AI transfer"),
+          });
+        }
+        break;
       case "propose_payment":
         if (!rl) {
           toolResult = {
@@ -876,10 +1116,40 @@ async function main() {
     return;
   }
 
+  if (args[0] === "history") {
+    renderHistory();
+    return;
+  }
+
   const rl = readline.createInterface({ input, output, terminal: TTY });
   try {
     if (args[0] === "config") {
       await runConfigWizard(rl);
+      return;
+    }
+
+    if (args[0] === "wallet") {
+      if (args[1] === "setup") {
+        await runWalletWizard(rl);
+      } else {
+        await showLocalWallet(cfg);
+      }
+      return;
+    }
+
+    if (args[0] === "send") {
+      const [, amount, recipient, ...rest] = args;
+      if (!amount || !recipient) {
+        console.error("Usage: automa send <amount> <recipient> [purpose]");
+        process.exitCode = 1;
+        return;
+      }
+      const res = await executeInteractiveSend(cfg, rl, {
+        amount,
+        recipient,
+        purpose: rest.join(" ") || "CLI direct transfer",
+      });
+      if (res?.error) process.exitCode = 1;
       return;
     }
 
@@ -1009,6 +1279,58 @@ async function main() {
             }),
           );
           console.log("");
+        }
+        continue;
+      }
+
+      if (trimmed === "/wallet" || trimmed.startsWith("/wallet ")) {
+        const sub = trimmed.split(/\s+/)[1];
+        if (sub === "setup" || sub === "new" || sub === "import") {
+          await runWalletWizard(rl);
+          cfg = getEffectiveConfig();
+        } else if (sub === "remove" || sub === "reset") {
+          const saved = loadConfig();
+          delete saved.wallet;
+          saveConfig(saved);
+          cfg = getEffectiveConfig();
+          console.log(`  ${c.green}✓${c.reset} Removed local wallet from ${CONFIG_PATH}\n`);
+        } else {
+          await showLocalWallet(cfg);
+        }
+        continue;
+      }
+
+      if (trimmed === "/policy" || trimmed.startsWith("/policy ")) {
+        const sub = trimmed.split(/\s+/)[1];
+        if (sub === "set" || sub === "edit") {
+          await runPolicyWizard(rl);
+          cfg = getEffectiveConfig();
+        } else if (sub === "reset") {
+          const saved = loadConfig();
+          delete saved.policy;
+          saveConfig(saved);
+          cfg = getEffectiveConfig();
+          console.log(`  ${c.green}✓${c.reset} Cleared local spending policy.\n`);
+        } else {
+          renderLocalPolicy(cfg.policy);
+        }
+        continue;
+      }
+
+      if (trimmed === "/history") {
+        renderHistory();
+        continue;
+      }
+
+      if (trimmed.startsWith("/send ")) {
+        const parts = trimmed.split(/\s+/);
+        const amount = parts[1];
+        const recipient = parts[2];
+        const purpose = parts.slice(3).join(" ") || "CLI direct transfer";
+        if (!amount || !recipient) {
+          console.log(`  Usage: ${c.plum}/send <amount> <recipient> [purpose]${c.reset}\n`);
+        } else {
+          await executeInteractiveSend(cfg, rl, { amount, recipient, purpose });
         }
         continue;
       }
