@@ -68,7 +68,6 @@ export default function Footer() {
                   <li key={link.label}>
                     <a
                       href={homeLink(link.href, onHome)}
-                      {...(link.newTab ? newTabProps : {})}
                       className={linkClass}
                     >
                       {link.label}
@@ -92,7 +91,7 @@ export default function Footer() {
                   </li>
                 ))}
                 <li>
-                  <a href="/docs#security-model" {...newTabProps} className={linkClass}>
+                  <a href="/docs#security-model" className={linkClass}>
                     Security model
                   </a>
                 </li>

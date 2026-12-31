@@ -140,7 +140,6 @@ export default function Nav() {
                 <a
                   href={homeLink(link.href, onHome)}
                   aria-current={isActive ? "location" : undefined}
-                  {...(link.newTab ? newTabProps : {})}
                   className={`relative py-1.5 text-[13px] font-medium tracking-[-0.01em] transition-colors duration-150 ${
                     isActive ? activeLinkTone : linkTone
                   }`}
@@ -250,7 +249,6 @@ export default function Nav() {
                       <a
                         href={homeLink(link.href, onHome)}
                         aria-current={isActive ? "location" : undefined}
-                        {...(link.newTab ? newTabProps : {})}
                         onClick={() => setMenuOpen(false)}
                         className={`text-[15px] font-medium ${
                           isActive
