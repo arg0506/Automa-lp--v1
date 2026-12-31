@@ -591,7 +591,7 @@ export function buildChainRegistry(): ChainConfig[] {
       explorerUrl: "https://suiscan.xyz",
       faucetUrl: null,
       rpcUrls: envUrls("SUI_MAINNET_RPC_URL", [
-        "https://fullnode.mainnet.sui.io:443",
+        "https://graphql.mainnet.sui.io/graphql",
       ]),
       finalityLabel: "checkpoint (~1s)",
       assets: [
@@ -636,7 +636,7 @@ export function buildChainRegistry(): ChainConfig[] {
       explorerUrl: "https://suiscan.xyz",
       faucetUrl: "https://faucet.sui.io/",
       rpcUrls: envUrls("SUI_TESTNET_RPC_URL", [
-        "https://fullnode.testnet.sui.io:443",
+        "https://graphql.testnet.sui.io/graphql",
       ]),
       finalityLabel: "checkpoint (~1s)",
       assets: [

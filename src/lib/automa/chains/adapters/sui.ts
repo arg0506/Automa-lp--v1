@@ -11,23 +11,21 @@ const SUI_ADDRESS_RE = /^0x[0-9a-fA-F]{64}$/;
 const SUI_DIGEST_RE = /^[1-9A-HJ-NP-Za-km-z]{32,50}$/;
 const DEFAULT_GAS_BUDGET_UNITS = BigInt(1_000_000);
 
-async function suiRpcCall<T>(
+/**
+ * Calls Sui's official GraphQL endpoint (JSON-RPC on public fullnodes was deprecated).
+ */
+async function suiGraphqlCall<T>(
   urls: string[],
-  method: string,
-  params: unknown[],
-): Promise<{ result: T; rpcSource: string }> {
-  let lastError = "No Sui RPC endpoint configured.";
+  query: string,
+  variables: Record<string, unknown> = {},
+): Promise<{ data: T; rpcSource: string }> {
+  let lastError = "No Sui GraphQL endpoint configured.";
   for (const url of urls) {
     try {
       const res = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          jsonrpc: "2.0",
-          id: 1,
-          method,
-          params,
-        }),
+        body: JSON.stringify({ query, variables }),
         signal: AbortSignal.timeout(8_000),
       });
       if (!res.ok) {
@@ -35,23 +33,23 @@ async function suiRpcCall<T>(
         continue;
       }
       const json = (await res.json()) as {
-        result?: T;
-        error?: { message?: string };
+        data?: T;
+        errors?: Array<{ message?: string }>;
       };
-      if (json.error) {
-        lastError = "Upstream RPC returned an error.";
+      if (json.errors && json.errors.length > 0) {
+        lastError = "Upstream Sui GraphQL returned an error.";
         continue;
       }
-      if (!("result" in json)) {
-        lastError = "Malformed RPC response (missing result).";
+      if (!json.data) {
+        lastError = "Malformed Sui GraphQL response (missing data).";
         continue;
       }
-      return { result: json.result as T, rpcSource: new URL(url).hostname };
+      return { data: json.data, rpcSource: new URL(url).hostname };
     } catch {
-      lastError = "RPC request failed or timed out.";
+      lastError = "Sui GraphQL request failed or timed out.";
     }
   }
-  throw new Error(`Sui RPC failed (${method}): ${lastError}`);
+  throw new Error(`Sui GraphQL failed: ${lastError}`);
 }
 
 export const suiChainAdapter: ChainAdapter = {
@@ -72,15 +70,28 @@ export const suiChainAdapter: ChainAdapter = {
       throw new Error(`Sui asset ${asset.symbol} is missing a pinned coinType.`);
     }
 
-    const { result, rpcSource } = await suiRpcCall<{
-      totalBalance?: string;
-    }>(config.rpcUrls, "suix_getBalance", [normalized, coinType]);
+    const { data, rpcSource } = await suiGraphqlCall<{
+      address?: {
+        balance?: { totalBalance?: string | null } | null;
+      } | null;
+    }>(
+      config.rpcUrls,
+      `query ($addr: SuiAddress!, $coinType: String!) {
+        address(address: $addr) {
+          balance(coinType: $coinType) {
+            totalBalance
+          }
+        }
+      }`,
+      { addr: normalized, coinType },
+    );
 
-    const rawTotal = result?.totalBalance;
+    const rawTotal = data.address?.balance?.totalBalance;
     const amountRaw =
       typeof rawTotal === "string" && /^\d+$/.test(rawTotal)
         ? BigInt(rawTotal)
         : BigInt(0);
+
     return {
       chainId: config.chainId,
       address: normalized,
@@ -99,22 +110,22 @@ export const suiChainAdapter: ChainAdapter = {
     let refGas = BigInt(750);
     let isFallback = false;
     try {
-      const { result } = await suiRpcCall<string>(
-        config.rpcUrls,
-        "suix_getReferenceGasPrice",
-        [],
-      );
-      if (result && /^\d+$/.test(result)) {
-        refGas = BigInt(result);
+      const { data } = await suiGraphqlCall<{
+        epoch?: { referenceGasPrice?: string | null } | null;
+      }>(config.rpcUrls, `query { epoch { referenceGasPrice } }`);
+      const rawPrice = data.epoch?.referenceGasPrice;
+      if (typeof rawPrice === "string" && /^\d+$/.test(rawPrice)) {
+        refGas = BigInt(rawPrice);
       } else {
         isFallback = true;
       }
     } catch {
-      // Fallback to baseline reference gas price
       isFallback = true;
     }
-    const feeMist = refGas * BigInt(1_500); // ~1.5k computation units for simple transfer
-    const safeMin = feeMist > DEFAULT_GAS_BUDGET_UNITS ? feeMist : DEFAULT_GAS_BUDGET_UNITS;
+
+    const feeMist = refGas * BigInt(1_500);
+    const safeMin =
+      feeMist > DEFAULT_GAS_BUDGET_UNITS ? feeMist : DEFAULT_GAS_BUDGET_UNITS;
     return {
       chainId: config.chainId,
       assetSymbol: config.nativeSymbol,
@@ -123,7 +134,7 @@ export const suiChainAdapter: ChainAdapter = {
       estimatedFeeFormatted: formatUnits(safeMin, config.nativeDecimals, 4, 8),
       isFallback,
       note: isFallback
-        ? `Fallback gas estimate (${refGas.toString()} MIST baseline; RPC unavailable).`
+        ? `Fallback gas estimate (${refGas.toString()} MIST baseline; GraphQL unavailable).`
         : `Live referenceGasPrice (${refGas.toString()} MIST) conservative transfer buffer.`,
     };
   },
@@ -141,35 +152,53 @@ export const suiChainAdapter: ChainAdapter = {
       };
     }
 
-    const { result } = await suiRpcCall<{
-      effects?: { status?: { status?: string; error?: string } };
-      checkpoint?: string;
-    }>(config.rpcUrls, "sui_getTransactionBlock", [
-      cleaned,
-      { showEffects: true },
-    ]);
+    const { data } = await suiGraphqlCall<{
+      transaction?: {
+        digest?: string;
+        effects?: {
+          status?: string | null;
+          checkpoint?: { sequenceNumber?: number | null } | null;
+        } | null;
+      } | null;
+    }>(
+      config.rpcUrls,
+      `query ($digest: String!) {
+        transaction(digest: $digest) {
+          digest
+          effects {
+            status
+            checkpoint {
+              sequenceNumber
+            }
+          }
+        }
+      }`,
+      { digest: cleaned },
+    );
 
-    const status = result?.effects?.status?.status;
-    if (status === "success") {
+    const status = data.transaction?.effects?.status?.toUpperCase();
+    const checkpoint = data.transaction?.effects?.checkpoint?.sequenceNumber;
+    if (status === "SUCCESS") {
       return {
         chainId: config.chainId,
         txHash: cleaned,
         status: "confirmed",
         confirmations: 1,
         explorerTxUrl: this.getExplorerTxUrl(config, cleaned),
-        detail: result.checkpoint
-          ? `Finalized at Sui checkpoint ${result.checkpoint}.`
-          : "Finalized on Sui.",
+        detail:
+          checkpoint !== undefined && checkpoint !== null
+            ? `Finalized at Sui checkpoint ${checkpoint}.`
+            : "Finalized on Sui.",
       };
     }
-    if (status === "failure") {
+    if (status === "FAILURE") {
       return {
         chainId: config.chainId,
         txHash: cleaned,
         status: "failed",
         confirmations: 1,
         explorerTxUrl: this.getExplorerTxUrl(config, cleaned),
-        detail: result?.effects?.status?.error || "Transaction failed on Sui.",
+        detail: "Transaction failed on Sui.",
       };
     }
     return {
