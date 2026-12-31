@@ -3,7 +3,10 @@ import { describe, it } from "node:test";
 import { secp256k1 } from "@noble/curves/secp256k1.js";
 import { ed25519 } from "@noble/curves/ed25519.js";
 import { blake2b } from "@noble/hashes/blake2.js";
+import { ripemd160 } from "@noble/hashes/legacy.js";
+import { sha256 } from "@noble/hashes/sha2.js";
 import { keccak_256 } from "@noble/hashes/sha3.js";
+import { bech32 } from "@scure/base";
 import bs58 from "bs58";
 
 import { isPrivateOrReservedIp, validateOutboundUrl } from "../src/lib/automa/ssrf.ts";
@@ -141,13 +144,90 @@ describe("Cryptographic wallet signature verification", () => {
     );
   });
 
-  it("refuses unimplemented Bitcoin BIP-322 sign-in", () => {
+  it("verifies valid NEAR NEP-413 signatures and rejects tampered nonce/message", () => {
+    const kp = ed25519.keygen();
+    const message = "Sign in to Automa Console\nNonce: near123";
+    const nonce = Buffer.alloc(32, 0xab);
+    const nonceHex = nonce.toString("hex");
+    const recipient = "automa";
+
+    const tag = Buffer.alloc(4);
+    tag.writeUInt32LE(2147484061, 0);
+    const msgBuf = Buffer.from(message, "utf8");
+    const msgLen = Buffer.alloc(4);
+    msgLen.writeUInt32LE(msgBuf.length, 0);
+    const recBuf = Buffer.from(recipient, "utf8");
+    const recLen = Buffer.alloc(4);
+    recLen.writeUInt32LE(recBuf.length, 0);
+    const digest = sha256(
+      Buffer.concat([tag, msgLen, msgBuf, nonce, recLen, recBuf, Buffer.from([0])]),
+    );
+    const sig = ed25519.sign(digest, kp.secretKey);
+    const pubB58 = `ed25519:${bs58.encode(kp.publicKey)}`;
+
+    const ok = verifyWalletChallengeSignature({
+      family: "near",
+      address: "alice.testnet",
+      message,
+      signature: Buffer.from(sig).toString("base64"),
+      publicKey: pubB58,
+      nonceHex,
+      recipient,
+    });
+    assert.equal(ok.verified, true);
+    assert.equal(ok.scheme, "nep413-near");
+    assert.equal(ok.nearPublicKeyBase58, pubB58);
+
+    assert.throws(() =>
+      verifyWalletChallengeSignature({
+        family: "near",
+        address: "alice.testnet",
+        message,
+        signature: Buffer.from(sig).toString("base64"),
+        publicKey: pubB58,
+        nonceHex: "cd".repeat(32),
+        recipient,
+      }),
+    );
+  });
+
+  it("verifies valid Bitcoin BIP-137 P2WPKH signatures and rejects wrong address", () => {
+    const kp = secp256k1.keygen();
+    const pubHash = ripemd160(sha256(kp.publicKey));
+    const btcAddr = bech32.encode("bc", [0, ...bech32.toWords(pubHash)]);
+    const message = "Sign in to Automa Console\nNonce: btc789";
+    const msgBuf = Buffer.from(message, "utf8");
+    const payload = Buffer.concat([
+      Buffer.from("\x18Bitcoin Signed Message:\n", "utf8"),
+      Buffer.from([msgBuf.length]),
+      msgBuf,
+    ]);
+    const digest = sha256(sha256(payload));
+    const recSig = secp256k1.sign(digest, kp.secretKey, {
+      prehash: false,
+      format: "recovered",
+    });
+    const bip137 = new Uint8Array(65);
+    bip137[0] = 39 + recSig[0];
+    bip137.set(recSig.slice(1), 1);
+
+    const ok = verifyWalletChallengeSignature({
+      family: "utxo",
+      address: btcAddr,
+      message,
+      signature: Buffer.from(bip137).toString("base64"),
+      isTestnet: false,
+    });
+    assert.equal(ok.verified, true);
+    assert.equal(ok.scheme, "bip137-bitcoin");
+
     assert.throws(() =>
       verifyWalletChallengeSignature({
         family: "utxo",
-        address: "bc1qexample",
-        message: "nonce",
-        signature: "dummy",
+        address: "bc1qw508d6qejxtdg4y5r3zarvary0c5xw7kv8f3t4",
+        message,
+        signature: Buffer.from(bip137).toString("base64"),
+        isTestnet: false,
       }),
     );
   });
