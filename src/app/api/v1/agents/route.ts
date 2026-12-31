@@ -1,10 +1,19 @@
 import { AuthError, requireOwner } from "@/lib/automa/auth";
+import { checkRateLimit, clientIpFromRequest } from "@/lib/automa/rate-limit";
 import { registerAgent } from "@/lib/automa/service";
 import type { BudgetPeriod } from "@/lib/automa/types";
 
 export async function POST(request: Request) {
   try {
     const user = await requireOwner(request);
+    const ip = clientIpFromRequest(request);
+    const rl = checkRateLimit(`agents:write:${user.id}:${ip}`, 20, 60_000);
+    if (!rl.allowed) {
+      return Response.json(
+        { error: "Too many agent creation requests. Please slow down." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } },
+      );
+    }
     const body = (await request.json()) as {
       slug?: string;
       name?: string;

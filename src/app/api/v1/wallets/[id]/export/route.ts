@@ -1,4 +1,5 @@
 import { AuthError, requireOwner } from "@/lib/automa/auth";
+import { checkRateLimit, clientIpFromRequest } from "@/lib/automa/rate-limit";
 import { exportWalletPrivateKey } from "@/lib/automa/service";
 
 export async function POST(
@@ -7,9 +8,20 @@ export async function POST(
 ) {
   try {
     const user = await requireOwner(request);
+    const ip = clientIpFromRequest(request);
+    const userRl = checkRateLimit(`wallet:export:user:${user.id}`, 5, 15 * 60_000);
+    const ipRl = checkRateLimit(`wallet:export:ip:${ip}`, 10, 15 * 60_000);
+    if (!userRl.allowed || !ipRl.allowed) {
+      const retry = Math.max(userRl.retryAfterSeconds, ipRl.retryAfterSeconds);
+      return Response.json(
+        { error: "Too many key export attempts. Try again later." },
+        { status: 429, headers: { "Retry-After": String(retry) } },
+      );
+    }
+
     const { id } = await context.params;
     const body = (await request.json()) as { password?: string };
-    if (!body.password) {
+    if (!body.password || typeof body.password !== "string") {
       return Response.json(
         { error: "Account password is required to export a private key." },
         { status: 400 },

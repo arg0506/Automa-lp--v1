@@ -1,4 +1,5 @@
 import { AuthError, requireOwner } from "@/lib/automa/auth";
+import { checkRateLimit, clientIpFromRequest } from "@/lib/automa/rate-limit";
 import {
   buildProposedPayment,
   interpretChatMessage,
@@ -17,6 +18,14 @@ import {
 export async function POST(request: Request) {
   try {
     const user = await requireOwner(request);
+    const ip = clientIpFromRequest(request);
+    const rl = checkRateLimit(`chat:user:${user.id}:${ip}`, 30, 60_000);
+    if (!rl.allowed) {
+      return Response.json(
+        { error: "Too many chat requests. Please wait a moment." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } },
+      );
+    }
     const body = (await request.json()) as {
       action?: "test_key";
       message?: string;
@@ -28,6 +37,7 @@ export async function POST(request: Request) {
         recipient: string;
         amountNear: string;
         purpose: string;
+        idempotencyKey?: string;
       };
     };
 

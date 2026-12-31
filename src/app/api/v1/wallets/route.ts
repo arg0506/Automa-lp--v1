@@ -1,4 +1,5 @@
 import { AuthError, requireOwner } from "@/lib/automa/auth";
+import { checkRateLimit, clientIpFromRequest } from "@/lib/automa/rate-limit";
 import {
   connectExternalWallet,
   createRealWallet,
@@ -9,6 +10,14 @@ import type { NearNetwork } from "@/lib/automa/types";
 export async function POST(request: Request) {
   try {
     const user = await requireOwner(request);
+    const ip = clientIpFromRequest(request);
+    const rl = checkRateLimit(`wallets:write:${user.id}:${ip}`, 20, 60_000);
+    if (!rl.allowed) {
+      return Response.json(
+        { error: "Too many wallet requests. Please slow down." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } },
+      );
+    }
     const body = (await request.json()) as {
       action?: "create" | "import" | "connect";
       name?: string;

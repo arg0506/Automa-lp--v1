@@ -1,4 +1,5 @@
 import { AuthError, requireOwner } from "@/lib/automa/auth";
+import { checkRateLimit, clientIpFromRequest } from "@/lib/automa/rate-limit";
 import { decideApproval } from "@/lib/automa/service";
 
 export async function POST(
@@ -7,6 +8,14 @@ export async function POST(
 ) {
   try {
     const user = await requireOwner(request);
+    const ip = clientIpFromRequest(request);
+    const rl = checkRateLimit(`payments:decision:${user.id}:${ip}`, 20, 60_000);
+    if (!rl.allowed) {
+      return Response.json(
+        { error: "Too many approval requests. Please wait a moment." },
+        { status: 429, headers: { "Retry-After": String(rl.retryAfterSeconds) } },
+      );
+    }
     const { id } = await context.params;
     const body = (await request.json()) as {
       action?: "approve" | "reject";
