@@ -12,7 +12,7 @@ export async function POST(request: Request) {
     const store = await cookies();
     const raw = store.get(SESSION_COOKIE_NAME)?.value;
     if (raw) revokeSession(raw);
-    await clearSessionCookie();
+    await clearSessionCookie(request);
     return Response.json({ ok: true });
   } catch {
     return Response.json({ error: "Logout failed." }, { status: 400 });

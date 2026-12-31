@@ -21,13 +21,35 @@ export class AuthError extends Error {
 }
 
 export function assertSameOrigin(request: Request): void {
-  const origin = request.headers.get("origin");
-  if (!origin) return;
-  const host = request.headers.get("host");
-  if (!host) return;
+  const secFetchSite = request.headers.get("sec-fetch-site");
+  if (secFetchSite === "cross-site") {
+    throw new AuthError("Cross-site request blocked (CSRF protection).", 403);
+  }
+
+  const configuredOrigin = process.env.AUTOMA_APP_ORIGIN?.trim();
+  const host = request.headers.get("host")?.trim();
+  const origin = request.headers.get("origin")?.trim();
+  const referer = request.headers.get("referer")?.trim();
+
+  const candidate = origin || referer;
+  if (!candidate) {
+    // Allow non-browser / server-to-server callers only when Sec-Fetch-Site isn't cross-site
+    return;
+  }
+
   try {
-    const originHost = new URL(origin).host;
-    if (originHost !== host) {
+    const parsed = new URL(candidate);
+    if (configuredOrigin) {
+      const expected = new URL(configuredOrigin);
+      if (parsed.origin !== expected.origin) {
+        throw new AuthError("Cross-origin request blocked (CSRF protection).", 403);
+      }
+      return;
+    }
+    if (!host) {
+      throw new AuthError("Missing Host header for origin verification.", 403);
+    }
+    if (parsed.host !== host) {
       throw new AuthError("Cross-origin request blocked (CSRF protection).", 403);
     }
   } catch (err) {
@@ -51,6 +73,9 @@ export function createUserAccount(input: {
   }
   if (input.password.length < 10) {
     throw new AuthError("Password must be at least 10 characters.", 400);
+  }
+  if (input.password.length > 256) {
+    throw new AuthError("Password must be 256 characters or fewer.", 400);
   }
 
   const db = getDb();
@@ -86,6 +111,9 @@ export function createUserAccount(input: {
 }
 
 export function authenticateUser(email: string, password: string): UserPublic {
+  if (password.length > 256) {
+    throw new AuthError("Invalid email or password.", 401);
+  }
   const normalized = email.trim().toLowerCase();
   const db = getDb();
   const row = db
@@ -129,6 +157,7 @@ export function authenticateUser(email: string, password: string): UserPublic {
 }
 
 export function verifyUserPassword(userId: string, password: string): boolean {
+  if (password.length > 256) return false;
   const db = getDb();
   const row = db
     .prepare("SELECT password_hash FROM users WHERE id = ?")
@@ -145,6 +174,12 @@ export function createSession(
   const { raw, hash } = generateSessionToken();
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_TTL_MS).toISOString();
+
+  // Opportunistically prune expired sessions and wallet auth nonces
+  db.prepare("DELETE FROM sessions WHERE expires_at <= ?").run(now.toISOString());
+  db.prepare("DELETE FROM wallet_auth_nonces WHERE expires_at <= ?").run(
+    now.toISOString(),
+  );
 
   db.prepare(
     "INSERT INTO sessions (token_hash, user_id, expires_at, created_at, ip_address, user_agent) VALUES (?, ?, ?, ?, ?, ?)",
@@ -167,28 +202,43 @@ export function revokeSession(rawToken: string): void {
   );
 }
 
+function shouldUseSecureCookie(request?: Request): boolean {
+  if (process.env.AUTOMA_ALLOW_INSECURE_COOKIES === "true") return false;
+  if (process.env.NODE_ENV === "production") return true;
+  if (request) {
+    return (
+      request.url.startsWith("https://") ||
+      request.headers.get("x-forwarded-proto") === "https"
+    );
+  }
+  return false;
+}
+
 export async function setSessionCookie(
   rawToken: string,
   expiresAt: string,
   request?: Request,
 ) {
   const store = await cookies();
-  const isHttps = request
-    ? request.url.startsWith("https://") ||
-      request.headers.get("x-forwarded-proto") === "https"
-    : process.env.NODE_ENV === "production";
   store.set(SESSION_COOKIE_NAME, rawToken, {
     httpOnly: true,
     sameSite: "lax",
     path: "/",
     expires: new Date(expiresAt),
-    secure: isHttps,
+    secure: shouldUseSecureCookie(request),
   });
 }
 
-export async function clearSessionCookie() {
+export async function clearSessionCookie(request?: Request) {
   const store = await cookies();
-  store.delete(SESSION_COOKIE_NAME);
+  store.set(SESSION_COOKIE_NAME, "", {
+    httpOnly: true,
+    sameSite: "lax",
+    path: "/",
+    expires: new Date(0),
+    maxAge: 0,
+    secure: shouldUseSecureCookie(request),
+  });
 }
 
 export async function getSessionUser(): Promise<UserPublic | null> {
