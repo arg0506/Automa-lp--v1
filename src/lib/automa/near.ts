@@ -317,7 +317,7 @@ export async function verifyNearTransaction(
   senderAccountId: string,
   network: NearNetwork,
 ): Promise<{
-  state: "confirmed" | "pending_confirmation" | "failed";
+  state: "confirmed" | "pending_confirmation" | "failed" | "unknown";
   errorMessage?: string;
 }> {
   const provider = getProvider(network);
@@ -347,6 +347,7 @@ export async function verifyNearTransaction(
     if (msg.includes("UNKNOWN_TRANSACTION") || msg.includes("timeout")) {
       return { state: "pending_confirmation" };
     }
-    return { state: "failed", errorMessage: msg };
+    // Never classify arbitrary RPC/429/500/DNS errors as confirmed on-chain failure
+    return { state: "unknown", errorMessage: "RPC lookup unavailable; retry reconciliation." };
   }
 }
