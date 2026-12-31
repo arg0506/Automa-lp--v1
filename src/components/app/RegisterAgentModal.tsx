@@ -95,6 +95,7 @@ export function RegisterAgentModal({
           <motion.div
             key="reg-modal"
             role="dialog"
+            aria-modal="true"
             aria-label="Register new agent"
             initial={{ opacity: 0, scale: 0.96, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -126,6 +127,7 @@ export function RegisterAgentModal({
                 <button
                   type="button"
                   onClick={handleClose}
+                  aria-label="Close register agent modal"
                   className="rounded-full bg-white/75 p-1.5 text-[#5C6566] backdrop-blur-sm hover:bg-white dark:bg-black/30 dark:text-[#98A2A4] dark:hover:bg-black/50"
                 >
                   <X className="h-4 w-4" />

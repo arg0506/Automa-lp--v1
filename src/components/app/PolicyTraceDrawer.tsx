@@ -48,6 +48,7 @@ export function PolicyTraceDrawer({
           <motion.aside
             key="trace-panel"
             role="dialog"
+            aria-modal="true"
             aria-label="Payment request trace"
             initial={{ x: "100%" }}
             animate={{ x: 0 }}
