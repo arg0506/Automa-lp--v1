@@ -25,9 +25,11 @@ import {
   DEFAULT_BYOK_MODELS,
   type ByokConfig,
   type ByokProvider,
-  type ChatHistoryTurn,
-  type ChatResponsePayload,
-  type ProposedPaymentAction,
+} from "@/lib/automa/chat-config";
+import type {
+  ChatHistoryTurn,
+  ChatResponsePayload,
+  ProposedPaymentAction,
 } from "@/lib/automa/chat-agent";
 import type { DashboardSnapshot, WalletView } from "@/lib/automa/types";
 

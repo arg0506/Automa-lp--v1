@@ -1,3 +1,8 @@
+import {
+  DEFAULT_BYOK_MODELS,
+  type ByokConfig,
+  type ByokProvider,
+} from "./chat-config";
 import { formatNear } from "./money";
 import { isValidNearAccountId } from "./near";
 import { validateOutboundUrl } from "./ssrf";
@@ -6,18 +11,7 @@ import {
   type DashboardSnapshot,
 } from "./types";
 
-export type ByokProvider =
-  | "openai"
-  | "anthropic"
-  | "gemini"
-  | "openai_compatible";
-
-export interface ByokConfig {
-  provider: ByokProvider;
-  apiKey: string;
-  model?: string;
-  baseUrl?: string;
-}
+export { DEFAULT_BYOK_MODELS, type ByokConfig, type ByokProvider };
 
 export interface ChatHistoryTurn {
   role: "user" | "assistant";
@@ -72,13 +66,6 @@ export interface ChatResponsePayload {
     reason: string;
   };
 }
-
-export const DEFAULT_BYOK_MODELS: Record<ByokProvider, string> = {
-  openai: "gpt-4o-mini",
-  anthropic: "claude-3-5-haiku-latest",
-  gemini: "gemini-2.0-flash",
-  openai_compatible: "openai/gpt-4o-mini",
-};
 
 /**
  * Validate custom OpenAI-compatible base URLs via DNS-resolving SSRF guard.
