@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "framer-motion";
 import {
   AlertTriangle,
@@ -14,6 +15,7 @@ import {
   Pause,
   Play,
   Plus,
+  Search,
   SlidersHorizontal,
   Trash2,
   Wallet,
@@ -32,6 +34,7 @@ import type {
 import { AuthGate } from "./AuthGate";
 import { ChainsPanel } from "./ChainsPanel";
 import { ChatPanel } from "./ChatPanel";
+import { CommandPalette, type PaletteCommand } from "./CommandPalette";
 import { ConnectWalletModal } from "./ConnectWalletModal";
 import { PoliciesPanel } from "./PoliciesPanel";
 import { PolicyTraceDrawer } from "./PolicyTraceDrawer";
@@ -66,6 +69,7 @@ const NAV_TABS: { id: TabId; label: string }[] = [
 ];
 
 export function AutomaWorkspace() {
+  const router = useRouter();
   const [tab, setTab] = useState<TabId>("overview");
   const [agentSub, setAgentSub] = useState<"list" | "policies">("list");
   const [selectedPolicyAgentId, setSelectedPolicyAgentId] = useState<string | undefined>(undefined);
@@ -79,6 +83,7 @@ export function AutomaWorkspace() {
   const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
   const [registerOpen, setRegisterOpen] = useState(false);
   const [connectWalletOpen, setConnectWalletOpen] = useState(false);
+  const [paletteOpen, setPaletteOpen] = useState(false);
   const [linkedRefreshKey, setLinkedRefreshKey] = useState(0);
   const [rotatedKeyModal, setRotatedKeyModal] = useState<{
     agentSlug: string;
@@ -100,6 +105,18 @@ export function AutomaWorkspace() {
     Boolean(rotatedKeyModal),
     () => setRotatedKeyModal(null),
   );
+
+  // Global Cmd+K / Ctrl+K shortcut for quick console navigation
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k") {
+        e.preventDefault();
+        setPaletteOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -508,6 +525,16 @@ export function AutomaWorkspace() {
             <div className="flex shrink-0 items-center gap-2.5">
               <button
                 type="button"
+                onClick={() => setPaletteOpen(true)}
+                aria-label="Open command palette"
+                title="Quick jump (Ctrl+K / Cmd+K)"
+                className="hidden items-center gap-1.5 rounded-full border border-black/[0.09] bg-white/80 px-2.5 py-1.5 text-[11.5px] font-medium text-[#6B7475] transition-colors hover:border-black/[0.2] hover:text-[#1D2425] dark:border-white/[0.11] dark:bg-[#1E2426] dark:text-[#9CA6A8] dark:hover:text-white lg:inline-flex"
+              >
+                <Search className="h-3 w-3" aria-hidden="true" />
+                <kbd className="font-mono text-[10px]">⌘K</kbd>
+              </button>
+              <button
+                type="button"
                 onClick={() => setConnectWalletOpen(true)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                   snapshot.wallets.length > 0
@@ -544,11 +571,16 @@ export function AutomaWorkspace() {
             </div>
           </div>
 
-          <div className="flex gap-1.5 overflow-x-auto border-t border-black/[0.05] px-4 py-2 [scrollbar-width:none] dark:border-white/[0.06] sm:px-6 md:hidden">
+          <div
+            role="navigation"
+            aria-label="Console sections"
+            className="flex gap-1.5 overflow-x-auto border-t border-black/[0.05] px-4 py-2 [scrollbar-width:none] dark:border-white/[0.06] sm:px-6 md:hidden"
+          >
             {NAV_TABS.map((item) => (
               <button
                 key={item.id}
                 type="button"
+                aria-current={tab === item.id ? "page" : undefined}
                 onClick={() => setTab(item.id)}
                 className={`shrink-0 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
                   tab === item.id
@@ -1544,6 +1576,37 @@ export function AutomaWorkspace() {
         busy={busy}
         onClose={() => setRegisterOpen(false)}
         onCreate={handleRegisterAgent}
+      />
+
+      <CommandPalette
+        open={paletteOpen}
+        onClose={() => setPaletteOpen(false)}
+        commands={[
+          { id: "go-overview", label: "Overview", hint: "Tab", icon: "overview", onSelect: () => setTab("overview") },
+          { id: "go-chat", label: "AI Chat", hint: "Tab", icon: "chat", onSelect: () => setTab("chat") },
+          { id: "go-wallets", label: "Wallets", hint: "Tab", icon: "wallets", onSelect: () => setTab("wallets") },
+          { id: "go-agents", label: "Agents & Policies", hint: "Tab", icon: "agents", onSelect: () => setTab("agents") },
+          { id: "go-networks", label: "Networks (15 Chains)", hint: "Tab", icon: "networks", onSelect: () => setTab("networks") },
+          { id: "go-activity", label: "Activity & Approvals", hint: "Tab", icon: "activity", onSelect: () => setTab("activity") },
+          { id: "go-developers", label: "Developers & API", hint: "Tab", icon: "developers", onSelect: () => setTab("developers") },
+          { id: "act-connect", label: "Connect wallet", hint: "Action", icon: "connect", onSelect: () => setConnectWalletOpen(true) },
+          { id: "act-register", label: "Register new agent", hint: "Action", icon: "register", onSelect: () => { setTab("agents"); setRegisterOpen(true); } },
+          {
+            id: "act-copy-api",
+            label: "Copy API base URL",
+            hint: "Action",
+            icon: "copy",
+            onSelect: async () => {
+              try {
+                await navigator.clipboard.writeText(`${window.location.origin}/api/v1`);
+                showToast("Copied API base URL.");
+              } catch {
+                showToast("Could not access clipboard.", "error");
+              }
+            },
+          },
+          { id: "act-docs", label: "Open Documentation", hint: "Link", icon: "docs", onSelect: () => { router.push("/docs"); } },
+        ] satisfies PaletteCommand[]}
       />
 
       <ConnectWalletModal
