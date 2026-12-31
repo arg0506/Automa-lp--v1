@@ -1,66 +1,22 @@
-import dns from "dns/promises";
-import net from "net";
 import { decryptSecret, makeId, signWebhookPayload } from "./crypto";
 import { getDb } from "./db";
+import { validateOutboundUrl } from "./ssrf";
 import type { WebhookEventName } from "./types";
 
-function isPrivateIp(ip: string): boolean {
-  if (net.isIPv4(ip)) {
-    const parts = ip.split(".").map(Number);
-    if (parts[0] === 10 || parts[0] === 127 || parts[0] === 0) return true;
-    if (parts[0] === 169 && parts[1] === 254) return true;
-    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
-    if (parts[0] === 192 && parts[1] === 168) return true;
-    return false;
-  }
-  if (net.isIPv6(ip)) {
-    const low = ip.toLowerCase();
-    return low === "::1" || low.startsWith("fc") || low.startsWith("fd") || low.startsWith("fe80");
-  }
-  return true;
-}
-
 export async function validateWebhookUrl(rawUrl: string): Promise<string> {
-  let parsed: URL;
-  try {
-    parsed = new URL(rawUrl.trim());
-  } catch {
-    throw new Error("Enter a valid webhook URL.");
-  }
-
   const allowLocal = process.env.AUTOMA_ALLOW_LOCAL_WEBHOOKS === "true";
-  if (parsed.protocol !== "https:" && !(allowLocal && parsed.protocol === "http:")) {
-    throw new Error("Webhook URL must use HTTPS.");
-  }
-
-  if (!allowLocal) {
-    const host = parsed.hostname.toLowerCase();
-    if (host === "localhost" || host.endsWith(".local")) {
-      throw new Error("Private/localhost webhook URLs are blocked for SSRF protection.");
-    }
-    if (net.isIP(host)) {
-      if (isPrivateIp(host)) {
-        throw new Error("Private IP webhook targets are blocked.");
-      }
-    } else {
-      try {
-        const records = await dns.lookup(host, { all: true });
-        if (records.some((r) => isPrivateIp(r.address))) {
-          throw new Error("Webhook hostname resolves to a private IP address.");
-        }
-      } catch (err) {
-        if (err instanceof Error && err.message.includes("private IP")) throw err;
-        throw new Error(`Could not resolve webhook hostname "${host}".`);
-      }
-    }
-  }
-
-  return parsed.toString();
+  const validated = await validateOutboundUrl(rawUrl, {
+    allowHttp: allowLocal,
+    allowLocal,
+    label: "Webhook URL",
+  });
+  return validated.url;
 }
 
 /**
  * Delivers real HMAC-SHA256 signed webhook HTTP POST notifications.
- * Runs best-effort with a 5s timeout and logs HTTP outcomes to SQLite.
+ * Re-validates DNS immediately before dispatch to mitigate DNS rebinding and
+ * refuses 3xx redirects to prevent redirect-based SSRF.
  */
 export async function dispatchWebhooks(
   userId: string,
@@ -91,10 +47,14 @@ export async function dispatchWebhooks(
 
       let statusCode = 0;
       try {
+        // Re-validate immediately before dispatch to defend against DNS rebinding
+        const safeTarget = await validateWebhookUrl(row.url);
+
         const secret = decryptSecret(row.encrypted_secret);
         const signature = signWebhookPayload(secret, body, timestamp);
-        const res = await fetch(row.url, {
+        const res = await fetch(safeTarget, {
           method: "POST",
+          redirect: "manual",
           headers: {
             "Content-Type": "application/json",
             "User-Agent": "Automa-Webhooks/1.0",
@@ -106,6 +66,10 @@ export async function dispatchWebhooks(
           signal: AbortSignal.timeout(5000),
         });
         statusCode = res.status;
+
+        if (statusCode >= 300 && statusCode < 400) {
+          throw new Error("Webhook redirect blocked for SSRF protection.");
+        }
 
         db.prepare(
           "UPDATE webhooks SET last_status = ?, last_delivered_at = ? WHERE id = ?",
