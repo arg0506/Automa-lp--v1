@@ -52,7 +52,9 @@ export async function POST(request: Request) {
   }
 
   const normalized = adapter.normalizeAddress(chain, address);
-  const nonce = randomBytes(16).toString("hex");
+  // 32-byte nonce satisfies NEAR NEP-413's exact 32-byte nonce requirement natively
+  const nonce = randomBytes(32).toString("hex");
+  const recipient = "automa";
   const now = new Date();
   const expiresAt = new Date(now.getTime() + NONCE_TTL_MS).toISOString();
   const message = [
@@ -77,6 +79,7 @@ export async function POST(request: Request) {
 
   return NextResponse.json({
     nonce,
+    recipient,
     message,
     chainId: chain.chainId,
     address: normalized,

@@ -15,6 +15,48 @@ import { hashPassword, makeId, sha256Hex } from "@/lib/automa/crypto";
 import { getDb, runTransaction } from "@/lib/automa/db";
 import { checkRateLimit, clientIpFromRequest } from "@/lib/automa/rate-limit";
 import { verifyWalletChallengeSignature } from "@/lib/automa/wallet-signature";
+import type { NearNetwork } from "@/lib/automa/types";
+
+async function verifyNearAccessKeyOnChain(
+  accountId: string,
+  publicKeyBase58: string,
+  network: NearNetwork,
+): Promise<void> {
+  const rpcUrl =
+    network === "mainnet"
+      ? process.env.NEAR_MAINNET_RPC_URL?.trim() || "https://rpc.mainnet.near.org"
+      : process.env.NEAR_TESTNET_RPC_URL?.trim() || "https://rpc.testnet.near.org";
+
+  const res = await fetch(rpcUrl, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "query",
+      params: {
+        request_type: "view_access_key",
+        finality: "final",
+        account_id: accountId,
+        public_key: publicKeyBase58,
+      },
+    }),
+    signal: AbortSignal.timeout(8_000),
+  });
+  if (!res.ok) {
+    throw new AuthError("Unable to verify NEAR access key on-chain.", 502);
+  }
+  const json = (await res.json()) as {
+    result?: { permission?: unknown };
+    error?: { cause?: { name?: string } };
+  };
+  if (json.error || !json.result) {
+    throw new AuthError(
+      "Signing public key is not an active access key on this NEAR account.",
+      401,
+    );
+  }
+}
 
 function shortAddress(address: string): string {
   if (address.length <= 16) return address;
@@ -87,56 +129,106 @@ export async function POST(request: Request) {
   }
   const normalized = adapter.normalizeAddress(chain, address);
 
-  // Atomically validate challenge, cryptographically verify signature over
-  // the server-stored message, and consume single-use nonce before issuing a session.
+  // Read challenge row first, cryptographically verify signature (and for NEAR,
+  // verify the public key belongs to the account on-chain) before consuming nonce.
+  const challengeRow = getDb()
+    .prepare(
+      `SELECT nonce, chain_id, address, message, expires_at, used_at
+       FROM wallet_auth_nonces WHERE nonce = ?`,
+    )
+    .get(nonce) as
+    | {
+        nonce: string;
+        chain_id: string;
+        address: string;
+        message: string;
+        expires_at: string;
+        used_at: string | null;
+      }
+    | undefined;
+
+  if (!challengeRow) {
+    return NextResponse.json(
+      { error: "Invalid or expired sign-in challenge." },
+      { status: 401 },
+    );
+  }
+  if (challengeRow.used_at) {
+    return NextResponse.json(
+      { error: "Sign-in challenge already used." },
+      { status: 401 },
+    );
+  }
+  if (Date.parse(challengeRow.expires_at) <= Date.now()) {
+    return NextResponse.json(
+      { error: "Sign-in challenge expired. Please try again." },
+      { status: 401 },
+    );
+  }
+  if (challengeRow.chain_id !== chain.chainId || challengeRow.address !== normalized) {
+    return NextResponse.json({ error: "Challenge mismatch." }, { status: 401 });
+  }
+
+  let verification;
+  try {
+    verification = verifyWalletChallengeSignature({
+      family: chain.family,
+      address: normalized,
+      message: challengeRow.message,
+      signature,
+      publicKey,
+      nonceHex: chain.family === "near" ? nonce : undefined,
+      recipient: chain.family === "near" ? "automa" : undefined,
+      isTestnet: chain.environment === "testnet",
+    });
+  } catch (err) {
+    return NextResponse.json(
+      {
+        error:
+          err instanceof Error ? err.message : "Invalid wallet signature.",
+      },
+      { status: 401 },
+    );
+  }
+
+  if (!verification.verified) {
+    return NextResponse.json(
+      { error: "Wallet signature verification failed." },
+      { status: 401 },
+    );
+  }
+
+  // On NEAR, confirm the signing Ed25519 key is an active access key on the claimed account
+  if (chain.family === "near" && verification.nearPublicKeyBase58) {
+    try {
+      await verifyNearAccessKeyOnChain(
+        normalized,
+        verification.nearPublicKeyBase58,
+        chain.environment === "mainnet" ? "mainnet" : "testnet",
+      );
+    } catch (err) {
+      if (err instanceof AuthError) {
+        return NextResponse.json({ error: err.message }, { status: err.status });
+      }
+      return NextResponse.json(
+        { error: "Could not confirm NEAR access key on-chain." },
+        { status: 502 },
+      );
+    }
+  }
+
+  // Atomically consume single-use nonce and create/load account
   let verifiedScheme: string;
   let user: { id: string; email: string; name: string; createdAt: string };
   try {
     const result = runTransaction((db) => {
-      const row = db
+      const fresh = db
         .prepare(
-          `SELECT nonce, chain_id, address, message, expires_at, used_at
-           FROM wallet_auth_nonces WHERE nonce = ?`,
+          "SELECT used_at, expires_at FROM wallet_auth_nonces WHERE nonce = ?",
         )
-        .get(nonce) as
-        | {
-            nonce: string;
-            chain_id: string;
-            address: string;
-            message: string;
-            expires_at: string;
-            used_at: string | null;
-          }
-        | undefined;
-
-      if (!row) throw new AuthError("Invalid or expired sign-in challenge.", 401);
-      if (row.used_at) throw new AuthError("Sign-in challenge already used.", 401);
-      if (Date.parse(row.expires_at) <= Date.now()) {
-        throw new AuthError("Sign-in challenge expired. Please try again.", 401);
-      }
-      if (row.chain_id !== chain.chainId || row.address !== normalized) {
-        throw new AuthError("Challenge mismatch.", 401);
-      }
-
-      // Verify cryptographic signature against the SERVER-STORED message before consuming nonce
-      let verification;
-      try {
-        verification = verifyWalletChallengeSignature({
-          family: chain.family,
-          address: normalized,
-          message: row.message,
-          signature,
-          publicKey,
-        });
-      } catch (err) {
-        throw new AuthError(
-          err instanceof Error ? err.message : "Invalid wallet signature.",
-          401,
-        );
-      }
-
-      if (!verification.verified) {
-        throw new AuthError("Wallet signature verification failed.", 401);
+        .get(nonce) as { used_at: string | null; expires_at: string } | undefined;
+      if (!fresh || fresh.used_at || Date.parse(fresh.expires_at) <= Date.now()) {
+        throw new AuthError("Sign-in challenge already used or expired.", 401);
       }
 
       const nowIso = new Date().toISOString();
