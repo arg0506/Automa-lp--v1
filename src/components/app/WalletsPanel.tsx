@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -16,20 +16,118 @@ import {
 import { pctUsed } from "@/lib/automa/money";
 import type { DashboardSnapshot, WalletView } from "@/lib/automa/types";
 
+interface LinkedWalletRow {
+  id: string;
+  chainId: string;
+  family: string;
+  address: string;
+  walletProvider: string;
+  label: string;
+  lastBalanceFormatted: string;
+  lastSymbol: string;
+  explorerUrl: string | null;
+  lastSyncedAt: string | null;
+}
+
+function logoForChain(chainId: string): string {
+  if (chainId.startsWith("near:")) return "/chains/near.png";
+  if (chainId === "eip155:8453" || chainId === "eip155:84532") return "/chains/base.png";
+  if (chainId === "eip155:42161") return "/chains/arbitrum.png";
+  if (chainId === "eip155:10") return "/chains/optimism.png";
+  if (chainId === "eip155:137") return "/chains/polygon.png";
+  if (chainId.startsWith("eip155:")) return "/chains/ethereum.png";
+  if (chainId.startsWith("solana:")) return "/chains/solana.png";
+  if (chainId.startsWith("bip122:")) return "/chains/bitcoin.png";
+  if (chainId.startsWith("sui:")) return "/chains/sui.png";
+  return "/chains/near.png";
+}
+
 interface WalletsPanelProps {
   wallets: WalletView[];
+  refreshKey?: number;
   onConnectClick: () => void;
+  onOpenNetworks?: () => void;
   onUpdated: (snapshot: DashboardSnapshot) => void;
   onToast: (message: string, tone?: "ok" | "error") => void;
 }
 
 export function WalletsPanel({
   wallets,
+  refreshKey = 0,
   onConnectClick,
+  onOpenNetworks,
   onUpdated,
   onToast,
 }: WalletsPanelProps) {
   const [busy, setBusy] = useState(false);
+  const [linked, setLinked] = useState<LinkedWalletRow[]>([]);
+
+  const loadLinked = useCallback(async () => {
+    try {
+      const res = await fetch("/api/v1/linked-wallets", { cache: "no-store" });
+      if (!res.ok) return;
+      const json = (await res.json()) as { wallets?: LinkedWalletRow[] };
+      setLinked(json.wallets ?? []);
+    } catch {
+      // ignore background load error
+    }
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/v1/linked-wallets", { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const json = (await res.json()) as { wallets?: LinkedWalletRow[] };
+        if (active) setLinked(json.wallets ?? []);
+      } catch {
+        // ignore
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [refreshKey]);
+
+  const handleSyncLinked = async (id: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch("/api/v1/linked-wallets", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "sync", id }),
+      });
+      const json = (await res.json()) as {
+        wallets?: LinkedWalletRow[];
+        error?: string;
+      };
+      if (!res.ok) throw new Error(json.error || "Sync failed.");
+      setLinked(json.wallets ?? []);
+      onToast("Synced live RPC balance.");
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : "Sync failed.", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleDeleteLinked = async (id: string) => {
+    setBusy(true);
+    try {
+      const res = await fetch(`/api/v1/linked-wallets?id=${encodeURIComponent(id)}`, {
+        method: "DELETE",
+      });
+      const json = (await res.json()) as { wallets?: LinkedWalletRow[] };
+      if (!res.ok) throw new Error("Could not remove wallet.");
+      setLinked(json.wallets ?? []);
+      onToast("Linked wallet removed.");
+    } catch (err) {
+      onToast(err instanceof Error ? err.message : "Failed.", "error");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const [exportWalletId, setExportWalletId] = useState<string | null>(null);
   const [exportPassword, setExportPassword] = useState("");
@@ -126,19 +224,28 @@ export function WalletsPanel({
           />
         </div>
         <div className="relative z-10 flex flex-col justify-between gap-6 p-7 sm:p-10 md:flex-row md:items-end">
-          <div className="max-w-[480px]">
+          <div className="max-w-[500px]">
             <div className="inline-flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.14em] text-[#6B7475] dark:text-[#9CA6A8]">
               <span className="h-1.5 w-1.5 rounded-full bg-[#68A8A0]" />
-              NEAR Custody · AES-256-GCM
+              Meteor Wallet · AES-256-GCM · Multi-Chain
             </div>
             <h1 className="mt-3 font-serif text-[clamp(2.2rem,3.8vw,3.1rem)] font-normal leading-[1.06] tracking-[-0.025em]">
               Wallets
             </h1>
             <p className="mt-2 text-[14.5px] leading-[1.55] text-[#4E5657] dark:text-[#B4BCBE]">
-              Real NEAR Ed25519 accounts encrypted at rest with AES-256-GCM.
+              Connect with Meteor Wallet or manage encrypted NEAR accounts — plus live inspection across 15 networks.
             </p>
           </div>
           <div className="flex flex-wrap gap-2.5">
+            {onOpenNetworks && (
+              <button
+                type="button"
+                onClick={onOpenNetworks}
+                className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.12] bg-white/80 px-4 py-2.5 text-[13px] font-medium text-[#1D2425] backdrop-blur-sm transition-colors hover:bg-white dark:border-white/[0.16] dark:bg-white/[0.06] dark:text-[#F0F0EF]"
+              >
+                15 networks →
+              </button>
+            )}
             <button
               type="button"
               onClick={onConnectClick}
@@ -150,7 +257,7 @@ export function WalletsPanel({
         </div>
       </section>
 
-      {wallets.length === 0 ? (
+      {wallets.length === 0 && linked.length === 0 ? (
         <div className="flex flex-col items-center py-14 text-center sm:py-16">
           <div className="relative mb-5 h-[168px] w-[168px] overflow-hidden rounded-full border border-black/[0.06] bg-[#ECECE9] shadow-[0_16px_38px_-22px_rgba(29,36,37,0.2)] dark:border-white/[0.1] dark:bg-[#1E2426]">
             <Image
@@ -279,6 +386,110 @@ export function WalletsPanel({
         </div>
       )}
 
+      {/* Multi-Chain Linked Wallets (EVM, Solana, Bitcoin, Sui, NEAR) */}
+      {linked.length > 0 && (
+        <section className="mt-10 border-t border-black/[0.08] pt-8 dark:border-white/[0.08]">
+          <div className="mb-4 flex items-baseline justify-between">
+            <div>
+              <h2 className="font-serif text-[25px] font-normal tracking-[-0.02em]">
+                Connected Multi-Chain Wallets
+              </h2>
+              <p className="mt-0.5 text-[13px] text-[#6B7475] dark:text-[#9CA6A8]">
+                Synced live across NEAR, EVM, Solana, Bitcoin, and Sui.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void loadLinked()}
+              className="text-[12px] font-medium text-[#5C6566] hover:text-[#1D2425] dark:text-[#9CA6A8] dark:hover:text-white"
+            >
+              Refresh all
+            </button>
+          </div>
+          <div className="divide-y divide-black/[0.07] dark:divide-white/[0.08]">
+            {linked.map((lw) => (
+              <div
+                key={lw.id}
+                className="flex flex-wrap items-center justify-between gap-4 py-5"
+              >
+                <div className="flex min-w-0 items-center gap-3.5">
+                  <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-white shadow-sm ring-1 ring-black/[0.06]">
+                    <Image
+                      src={logoForChain(lw.chainId)}
+                      alt=""
+                      width={26}
+                      height={26}
+                      unoptimized
+                      className="object-contain"
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-[0.08em] text-[#788081]">
+                      <span>{lw.walletProvider}</span>
+                      <span>·</span>
+                      <span className="font-mono normal-case">{lw.chainId}</span>
+                    </div>
+                    <div className="mt-0.5 flex items-center gap-2 font-mono text-[13px] font-medium">
+                      <span className="truncate">{lw.address}</span>
+                      <button
+                        type="button"
+                        onClick={() => handleCopy(lw.address, lw.id)}
+                        aria-label="Copy wallet address"
+                        className="shrink-0 text-[#788081] hover:text-[#1D2425] dark:hover:text-white"
+                      >
+                        {copiedId === lw.id ? (
+                          <Check className="h-3.5 w-3.5 text-[#4A938A]" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-3">
+                  <span className="font-serif text-[23px] font-normal tabular-nums leading-none">
+                    {lw.lastBalanceFormatted}{" "}
+                    <span className="font-sans text-[12px] text-[#6B7475]">
+                      {lw.lastSymbol}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleSyncLinked(lw.id)}
+                    className="inline-flex items-center gap-1 rounded-full border border-black/[0.12] px-3 py-1.5 text-[12px] font-medium hover:bg-black/[0.03] dark:border-white/[0.14]"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${busy ? "animate-spin" : ""}`} />
+                    Sync
+                  </button>
+                  {lw.explorerUrl && (
+                    <a
+                      href={lw.explorerUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label="Open explorer"
+                      className="rounded-full border border-black/[0.12] p-1.5 hover:bg-black/[0.03] dark:border-white/[0.14]"
+                    >
+                      <ExternalLink className="h-3.5 w-3.5" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleDeleteLinked(lw.id)}
+                    title="Remove linked wallet"
+                    className="rounded-full border border-[#9B4E56]/30 p-1.5 text-[#873B43] hover:bg-[#9B4E56]/10 dark:text-[#EBB0B7]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
       <AnimatePresence>
         {exportWalletId && (
           <>
@@ -296,6 +507,7 @@ export function WalletsPanel({
             <motion.div
               key="export-dialog"
               role="dialog"
+              aria-modal="true"
               aria-label="Export private key"
               initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
@@ -322,7 +534,7 @@ export function WalletsPanel({
               {exportedKey ? (
                 <div className="mt-4 space-y-3.5">
                   <p className="text-[12.5px] leading-[1.5] text-[#F0BCC2]">
-                    Never share this key. It grants FullAccess control of {exportedKey.accountId}.
+                    Never share this key. It grants FullAccess control of {exportedKey.accountId}. Clear your clipboard after pasting it safely.
                   </p>
                   <code className="block break-all rounded-[12px] border border-white/[0.1] bg-black/30 p-3.5 font-mono text-[11.5px]">
                     {exportedKey.privateKeyEd25519}
@@ -330,8 +542,12 @@ export function WalletsPanel({
                   <button
                     type="button"
                     onClick={async () => {
-                      await navigator.clipboard.writeText(exportedKey.privateKeyEd25519);
-                      onToast("Copied private key.");
+                      try {
+                        await navigator.clipboard.writeText(exportedKey.privateKeyEd25519);
+                        onToast("Copied private key — remember to clear your clipboard.");
+                      } catch {
+                        onToast("Clipboard unavailable — copy manually.", "error");
+                      }
                       setExportWalletId(null);
                       setExportedKey(null);
                     }}
