@@ -1,5 +1,6 @@
 import { formatNear } from "./money";
 import { isValidNearAccountId } from "./near";
+import { validateOutboundUrl } from "./ssrf";
 import {
   ESTIMATED_TRANSFER_FEE_YOCTO,
   type DashboardSnapshot,
@@ -80,36 +81,19 @@ export const DEFAULT_BYOK_MODELS: Record<ByokProvider, string> = {
 };
 
 /**
- * Validate custom OpenAI-compatible base URLs to prevent SSRF attacks.
+ * Validate custom OpenAI-compatible base URLs via DNS-resolving SSRF guard.
  */
-function validateCustomBaseUrl(raw?: string): string {
+async function validateCustomBaseUrl(raw?: string): Promise<string> {
   const value = (raw || "").trim().replace(/\/+$/, "");
   if (!value) {
     throw new Error("Base URL is required for OpenAI-compatible providers.");
   }
-  let parsed: URL;
-  try {
-    parsed = new URL(value);
-  } catch {
-    throw new Error("Base URL must be a valid URL (e.g. https://openrouter.ai/api/v1).");
-  }
-  if (parsed.protocol !== "https:") {
-    throw new Error("Custom provider Base URL must use HTTPS.");
-  }
-  const host = parsed.hostname.toLowerCase();
-  const isPrivate =
-    host === "localhost" ||
-    host === "127.0.0.1" ||
-    host === "::1" ||
-    host.endsWith(".local") ||
-    /^10\./.test(host) ||
-    /^192\.168\./.test(host) ||
-    /^172\.(1[6-9]|2\d|3[0-1])\./.test(host) ||
-    /^169\.254\./.test(host);
-  if (isPrivate) {
-    throw new Error("Private or loopback addresses are not allowed for custom Base URLs.");
-  }
-  return value;
+  const validated = await validateOutboundUrl(value, {
+    allowHttp: false,
+    allowLocal: false,
+    label: "Custom provider Base URL",
+  });
+  return validated.url.replace(/\/+$/, "");
 }
 
 /**
@@ -237,6 +221,7 @@ async function callOpenAiLike(
 
   const res = await fetch(endpointUrl, {
     method: "POST",
+    redirect: "manual",
     headers: {
       "Content-Type": "application/json",
       Authorization: `Bearer ${apiKey}`,
@@ -245,17 +230,12 @@ async function callOpenAiLike(
     signal: AbortSignal.timeout(18000),
   });
 
+  if (res.status >= 300 && res.status < 400) {
+    throw new Error("Provider redirect blocked for security.");
+  }
+
   if (!res.ok) {
-    let detail = "";
-    try {
-      const errJson = (await res.json()) as { error?: { message?: string } };
-      detail = errJson.error?.message || "";
-    } catch {
-      detail = await res.text().catch(() => "");
-    }
-    throw new Error(
-      `Provider error (HTTP ${res.status})${detail ? `: ${detail.slice(0, 180)}` : ""}`,
-    );
+    throw new Error(`Provider returned HTTP ${res.status}.`);
   }
 
   const data = (await res.json()) as {
@@ -394,7 +374,7 @@ export async function testByokConnection(
   } else if (config.provider === "gemini") {
     await callGemini(key, model, pingSystem, [], "Ping");
   } else if (config.provider === "openai_compatible") {
-    const base = validateCustomBaseUrl(config.baseUrl);
+    const base = await validateCustomBaseUrl(config.baseUrl);
     await callOpenAiLike(
       `${base}/chat/completions`,
       key,
@@ -443,7 +423,7 @@ export async function runByokChat(
   } else if (config.provider === "gemini") {
     raw = await callGemini(key, model, systemPrompt, history, message);
   } else if (config.provider === "openai_compatible") {
-    const base = validateCustomBaseUrl(config.baseUrl);
+    const base = await validateCustomBaseUrl(config.baseUrl);
     raw = await callOpenAiLike(
       `${base}/chat/completions`,
       key,
