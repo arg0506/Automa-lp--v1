@@ -2,11 +2,15 @@
   "name": "automa-landing",
   "version": "0.1.0",
   "private": true,
+  "bin": {
+    "automa": "./cli/automa.mjs"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "cli": "node cli/automa.mjs",
     "test": "node --import ./tests/ts-resolve-hook.mjs --test tests/automa-security.test.mjs"
   },
   "dependencies": {
