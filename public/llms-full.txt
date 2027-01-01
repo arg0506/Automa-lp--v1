@@ -525,7 +525,7 @@ These are suggested names for documentation and design. They are not guaranteed 
 ## 17. Illustrative API and Workflow Examples
 Section URL: https://automa.xyz/docs#illustrative-api-and-workflow-examples
 
-> **Not a working API:** The following examples are pseudocode for explaining the product model. They are not working Automa API calls and must not be used as if a public endpoint or SDK has been released.
+> **Conceptual pseudocode:** The examples below illustrate the product model conceptually. For the live Open Beta REST API endpoints and multi-chain inspection routes, see Section 23.
 
 ### 17.1 Example payment request
 

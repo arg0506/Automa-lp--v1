@@ -5,6 +5,7 @@ import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { Check, Copy, KeyRound, X } from "lucide-react";
 import type { BudgetPeriod, WalletView } from "@/lib/automa/types";
+import { useDialogA11y } from "./useDialogA11y";
 
 interface RegisterAgentModalProps {
   open: boolean;
@@ -52,6 +53,7 @@ export function RegisterAgentModal({
     setRole("");
     onClose();
   };
+  const modalRef = useDialogA11y<HTMLDivElement>(open, handleClose);
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -94,6 +96,8 @@ export function RegisterAgentModal({
           />
           <motion.div
             key="reg-modal"
+            ref={modalRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="Register new agent"

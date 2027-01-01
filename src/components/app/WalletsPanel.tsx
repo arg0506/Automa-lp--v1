@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import {
@@ -18,6 +18,7 @@ import type { ChainId } from "@/lib/automa/chains/types";
 import type { DashboardSnapshot, WalletView } from "@/lib/automa/types";
 import { ChainSelector } from "./ChainSelector";
 import { getOperatingChain } from "./chain-options";
+import { useDialogA11y } from "./useDialogA11y";
 
 interface LinkedWalletRow {
   id: string;
@@ -127,11 +128,35 @@ export function WalletsPanel({
     privateKeyEd25519: string;
   } | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const copyTimerRef = useRef<number | null>(null);
+  const exportModalRef = useDialogA11y<HTMLDivElement>(
+    Boolean(exportWalletId),
+    () => {
+      setExportWalletId(null);
+      setExportedKey(null);
+      setExportPassword("");
+    },
+  );
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   const handleCopy = async (text: string, id: string) => {
-    await navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 1600);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedId(id);
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopiedId(null), 1600);
+    } catch {
+      onToast("Clipboard unavailable — copy manually.", "error");
+    }
   };
 
   const handleDisconnect = async (walletId: string) => {
@@ -197,6 +222,23 @@ export function WalletsPanel({
       setBusy(false);
     }
   };
+
+  const primaryNear =
+    wallets.find((w) => `near:${w.network}` === activeChainId) ?? wallets[0];
+  const primaryLinked =
+    linked.find((lw) => lw.chainId === activeChainId) ?? linked[0];
+  const showNear =
+    Boolean(primaryNear) &&
+    (activeChainId.startsWith("near:") || !primaryLinked);
+  const showLinked = Boolean(primaryLinked) && !showNear;
+  const otherNear = wallets.filter((w) => !showNear || w.id !== primaryNear?.id);
+  const otherLinked = linked.filter(
+    (lw) => !showLinked || lw.id !== primaryLinked?.id,
+  );
+  const totalOthers = otherNear.length + otherLinked.length;
+  const activeNearReservedPct = primaryNear
+    ? pctUsed(primaryNear.reservedYocto, primaryNear.lastSyncedBalanceYocto)
+    : 0;
 
   return (
     <div>
@@ -276,287 +318,263 @@ export function WalletsPanel({
           </button>
         </div>
       ) : (
-        (() => {
-          const primaryNear =
-            wallets.find((w) => `near:${w.network}` === activeChainId) ?? wallets[0];
-          const primaryLinked =
-            linked.find((lw) => lw.chainId === activeChainId) ?? linked[0];
-          const showNear =
-            Boolean(primaryNear) &&
-            (activeChainId.startsWith("near:") || !primaryLinked);
-          const showLinked = Boolean(primaryLinked) && !showNear;
-          const otherNear = wallets.filter(
-            (w) => !showNear || w.id !== primaryNear?.id,
-          );
-          const otherLinked = linked.filter(
-            (lw) => !showLinked || lw.id !== primaryLinked?.id,
-          );
-          const totalOthers = otherNear.length + otherLinked.length;
-
-          return (
-            <>
-              {showNear && primaryNear && (() => {
-                const w = primaryNear;
-                const reservedPct = pctUsed(w.reservedYocto, w.lastSyncedBalanceYocto);
-                return (
-                  <div className="rounded-[20px] border border-black/[0.08] bg-white p-6 shadow-[0_14px_38px_-26px_rgba(18,26,27,0.18)] dark:border-white/[0.09] dark:bg-[#1A2123] sm:p-7">
-                    <div className="grid gap-6 md:grid-cols-[1.3fr_1fr_auto] md:items-center">
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#788081]">
-                          <span className="rounded-full bg-[#68A8A0]/15 px-2 py-0.5 text-[9.5px] font-semibold text-[#1E564F] dark:text-[#9DD1CA]">
-                            Active Wallet
-                          </span>
-                          <span>·</span>
-                          <span>{w.network}</span>
-                          <span>·</span>
-                          <span>
-                            {w.custodyType === "connected" ? "Connected" : "Managed Key"}
-                          </span>
-                          <span>·</span>
-                          <span
-                            className={
-                              w.accountExistsOnChain
-                                ? "text-[#27605A] dark:text-[#9DD1CA]"
-                                : "text-[#9C668C] dark:text-[#E5B7D5]"
-                            }
-                          >
-                            {w.accountExistsOnChain ? "On-Chain" : "Unfunded"}
-                          </span>
-                        </div>
-                        <h3 className="mt-1.5 font-serif text-[27px] font-normal tracking-[-0.02em]">
-                          {w.name}
-                        </h3>
-                        <div className="mt-1 flex items-center gap-2 font-mono text-[12px] text-[#5C6566] dark:text-[#98A2A4]">
-                          <Image
-                            src="/chains/near.png"
-                            alt=""
-                            width={16}
-                            height={16}
-                            unoptimized
-                            className="h-4 w-4 shrink-0 rounded-full object-contain"
-                          />
-                          <span className="truncate">{w.accountId}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(w.accountId, w.id)}
-                            className="shrink-0 hover:text-[#1D2425] dark:hover:text-white"
-                            aria-label="Copy account ID"
-                          >
-                            {copiedId === w.id ? (
-                              <Check className="h-3.5 w-3.5 text-[#4A938A]" />
-                            ) : (
-                              <Copy className="h-3.5 w-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="space-y-2.5">
-                        <div className="flex items-baseline justify-between gap-4">
-                          <span className="font-serif text-[28px] font-normal tabular-nums leading-none">
-                            {w.availableNear} NEAR
-                          </span>
-                          <span className="text-[12px] text-[#6B7475] dark:text-[#8E989A]">
-                            {w.reservedNear} reserved
-                          </span>
-                        </div>
-                        <div className="flex h-[3px] w-full overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.1]">
-                          <div
-                            className="h-full bg-[#68A8A0]"
-                            style={{ width: `${Math.max(0, 100 - reservedPct)}%` }}
-                          />
-                          <div
-                            className="h-full bg-[#E5B7D5]"
-                            style={{ width: `${reservedPct}%` }}
-                          />
-                        </div>
-                      </div>
-
-                      <div className="flex flex-wrap items-center gap-2 md:justify-end">
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => handleSync(w.id)}
-                          className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.12] px-3.5 py-1.5 text-[12px] font-medium transition-colors hover:bg-black/[0.03] dark:border-white/[0.14]"
-                        >
-                          <RefreshCw className={`h-3 w-3 ${busy ? "animate-spin" : ""}`} /> Sync
-                        </button>
-                        <a
-                          href={w.explorerUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full border border-black/[0.12] px-3.5 py-1.5 text-[12px] font-medium transition-colors hover:bg-black/[0.03] dark:border-white/[0.14]"
-                        >
-                          Explorer <ExternalLink className="h-3 w-3" />
-                        </a>
-                        {w.faucetUrl && (
-                          <a
-                            href={w.faucetUrl}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            className="inline-flex items-center gap-1 rounded-full border border-[#68A8A0]/40 bg-[#68A8A0]/10 px-3.5 py-1.5 text-[12px] font-medium text-[#1E564F] dark:text-[#9DD1CA]"
-                          >
-                            Faucet <ExternalLink className="h-3 w-3" />
-                          </a>
-                        )}
-                        {w.custodyType === "custodial" && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setExportWalletId(w.id);
-                              setExportedKey(null);
-                              setExportPassword("");
-                            }}
-                            className="inline-flex items-center gap-1 rounded-full border border-black/[0.12] px-3.5 py-1.5 text-[12px] font-medium text-[#5C6566] dark:border-white/[0.14] dark:text-[#B4BCBE]"
-                          >
-                            <KeyRound className="h-3 w-3" /> Key
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => handleDisconnect(w.id)}
-                          aria-label={`Disconnect wallet ${w.name}`}
-                          className="inline-flex items-center gap-1 rounded-full border border-[#9B4E56]/30 p-2 text-[12px] font-medium text-[#873B43] hover:bg-[#9B4E56]/10 dark:text-[#EBB0B7]"
-                          title="Disconnect wallet"
-                        >
-                          <Trash2 className="h-3 w-3" />
-                        </button>
-                      </div>
-                    </div>
+        <>
+          {showNear && primaryNear && (
+            <div className="rounded-[20px] border border-black/[0.08] bg-white p-6 shadow-[0_14px_38px_-26px_rgba(18,26,27,0.18)] dark:border-white/[0.09] dark:bg-[#1A2123] sm:p-7">
+              <div className="grid gap-6 md:grid-cols-[1.3fr_1fr_auto] md:items-center">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-medium uppercase tracking-[0.08em] text-[#788081]">
+                    <span className="rounded-full bg-[#68A8A0]/15 px-2 py-0.5 text-[9.5px] font-semibold text-[#1E564F] dark:text-[#9DD1CA]">
+                      Active Wallet
+                    </span>
+                    <span>·</span>
+                    <span>{primaryNear.network}</span>
+                    <span>·</span>
+                    <span>
+                      {primaryNear.custodyType === "connected" ? "Connected" : "Managed Key"}
+                    </span>
+                    <span>·</span>
+                    <span
+                      className={
+                        primaryNear.accountExistsOnChain
+                          ? "text-[#27605A] dark:text-[#9DD1CA]"
+                          : "text-[#9C668C] dark:text-[#E5B7D5]"
+                      }
+                    >
+                      {primaryNear.accountExistsOnChain ? "On-Chain" : "Unfunded"}
+                    </span>
                   </div>
-                );
-              })()}
-
-              {showLinked && primaryLinked && (
-                <div className="rounded-[20px] border border-black/[0.08] bg-white p-6 shadow-[0_14px_38px_-26px_rgba(18,26,27,0.18)] dark:border-white/[0.09] dark:bg-[#1A2123] sm:p-7">
-                  <div className="flex flex-wrap items-center justify-between gap-5">
-                    <div className="flex min-w-0 items-center gap-4">
-                      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F5F5F3] ring-1 ring-black/[0.06] dark:bg-[#232B2D] dark:ring-white/[0.1]">
-                        <Image
-                          src={logoForChain(primaryLinked.chainId)}
-                          alt=""
-                          width={28}
-                          height={28}
-                          unoptimized
-                          className="object-contain"
-                        />
-                      </span>
-                      <div className="min-w-0">
-                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium uppercase tracking-[0.1em] text-[#6B7475] dark:text-[#9CA6A8]">
-                          <span className="rounded-full bg-[#68A8A0]/15 px-2 py-0.5 text-[9.5px] font-semibold text-[#1E564F] dark:text-[#9DD1CA]">
-                            Active Wallet
-                          </span>
-                          <span>{primaryLinked.walletProvider}</span>
-                          <span>·</span>
-                          <span className="font-mono normal-case">{primaryLinked.chainId}</span>
-                        </div>
-                        <div className="mt-1.5 flex items-center gap-2 font-mono text-[13.5px] font-medium">
-                          <span className="truncate">{primaryLinked.address}</span>
-                          <button
-                            type="button"
-                            onClick={() => handleCopy(primaryLinked.address, primaryLinked.id)}
-                            aria-label="Copy wallet address"
-                            className="shrink-0 text-[#788081] hover:text-[#1D2425] dark:hover:text-white"
-                          >
-                            {copiedId === primaryLinked.id ? (
-                              <Check className="h-3.5 w-3.5 text-[#4A938A]" />
-                            ) : (
-                              <Copy className="h-3.5 w-3.5" />
-                            )}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                    <div className="flex flex-wrap items-center gap-2.5">
-                      <span className="mr-2 font-serif text-[28px] font-normal tabular-nums leading-none">
-                        {primaryLinked.lastBalanceFormatted}{" "}
-                        <span className="font-sans text-[12px] text-[#6B7475]">
-                          {primaryLinked.lastSymbol}
-                        </span>
-                      </span>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => void handleSyncLinked(primaryLinked.id)}
-                        className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.12] px-3.5 py-1.5 text-[12px] font-medium hover:bg-black/[0.03] dark:border-white/[0.14]"
-                      >
-                        <RefreshCw className={`h-3 w-3 ${busy ? "animate-spin" : ""}`} />
-                        Sync
-                      </button>
-                      {primaryLinked.explorerUrl && (
-                        <a
-                          href={primaryLinked.explorerUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 rounded-full border border-black/[0.12] px-3.5 py-1.5 text-[12px] font-medium hover:bg-black/[0.03] dark:border-white/[0.14]"
-                        >
-                          Explorer <ExternalLink className="h-3 w-3" />
-                        </a>
+                  <h3 className="mt-1.5 font-serif text-[27px] font-normal tracking-[-0.02em]">
+                    {primaryNear.name}
+                  </h3>
+                  <div className="mt-1 flex items-center gap-2 font-mono text-[12px] text-[#5C6566] dark:text-[#98A2A4]">
+                    <Image
+                      src="/chains/near.png"
+                      alt=""
+                      width={16}
+                      height={16}
+                      unoptimized
+                      className="h-4 w-4 shrink-0 rounded-full object-contain"
+                    />
+                    <span className="truncate">{primaryNear.accountId}</span>
+                    <button
+                      type="button"
+                      onClick={() => handleCopy(primaryNear.accountId, primaryNear.id)}
+                      className="shrink-0 hover:text-[#1D2425] dark:hover:text-white"
+                      aria-label="Copy account ID"
+                    >
+                      {copiedId === primaryNear.id ? (
+                        <Check className="h-3.5 w-3.5 text-[#4A938A]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
                       )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2.5">
+                  <div className="flex items-baseline justify-between gap-4">
+                    <span className="font-serif text-[28px] font-normal tabular-nums leading-none">
+                      {primaryNear.availableNear} NEAR
+                    </span>
+                    <span className="text-[12px] text-[#6B7475] dark:text-[#8E989A]">
+                      {primaryNear.reservedNear} reserved
+                    </span>
+                  </div>
+                  <div className="flex h-[3px] w-full overflow-hidden rounded-full bg-black/[0.08] dark:bg-white/[0.1]">
+                    <div
+                      className="h-full bg-[#68A8A0]"
+                      style={{ width: `${Math.max(0, 100 - activeNearReservedPct)}%` }}
+                    />
+                    <div
+                      className="h-full bg-[#E5B7D5]"
+                      style={{ width: `${activeNearReservedPct}%` }}
+                    />
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleSync(primaryNear.id)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.12] px-3.5 py-1.5 text-[12px] font-medium transition-colors hover:bg-black/[0.03] dark:border-white/[0.14]"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${busy ? "animate-spin" : ""}`} /> Sync
+                  </button>
+                  <a
+                    href={primaryNear.explorerUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1 rounded-full border border-black/[0.12] px-3.5 py-1.5 text-[12px] font-medium transition-colors hover:bg-black/[0.03] dark:border-white/[0.14]"
+                  >
+                    Explorer <ExternalLink className="h-3 w-3" />
+                  </a>
+                  {primaryNear.faucetUrl && (
+                    <a
+                      href={primaryNear.faucetUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-[#68A8A0]/40 bg-[#68A8A0]/10 px-3.5 py-1.5 text-[12px] font-medium text-[#1E564F] dark:text-[#9DD1CA]"
+                    >
+                      Faucet <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                  {primaryNear.custodyType === "custodial" && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setExportWalletId(primaryNear.id);
+                        setExportedKey(null);
+                        setExportPassword("");
+                      }}
+                      className="inline-flex items-center gap-1 rounded-full border border-black/[0.12] px-3.5 py-1.5 text-[12px] font-medium text-[#5C6566] dark:border-white/[0.14] dark:text-[#B4BCBE]"
+                    >
+                      <KeyRound className="h-3 w-3" /> Key
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => handleDisconnect(primaryNear.id)}
+                    aria-label={`Disconnect wallet ${primaryNear.name}`}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#9B4E56]/30 p-2 text-[12px] font-medium text-[#873B43] hover:bg-[#9B4E56]/10 dark:text-[#EBB0B7]"
+                    title="Disconnect wallet"
+                  >
+                    <Trash2 className="h-3 w-3" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {showLinked && primaryLinked && (
+            <div className="rounded-[20px] border border-black/[0.08] bg-white p-6 shadow-[0_14px_38px_-26px_rgba(18,26,27,0.18)] dark:border-white/[0.09] dark:bg-[#1A2123] sm:p-7">
+              <div className="flex flex-wrap items-center justify-between gap-5">
+                <div className="flex min-w-0 items-center gap-4">
+                  <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[#F5F5F3] ring-1 ring-black/[0.06] dark:bg-[#232B2D] dark:ring-white/[0.1]">
+                    <Image
+                      src={logoForChain(primaryLinked.chainId)}
+                      alt=""
+                      width={28}
+                      height={28}
+                      unoptimized
+                      className="object-contain"
+                    />
+                  </span>
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium uppercase tracking-[0.1em] text-[#6B7475] dark:text-[#9CA6A8]">
+                      <span className="rounded-full bg-[#68A8A0]/15 px-2 py-0.5 text-[9.5px] font-semibold text-[#1E564F] dark:text-[#9DD1CA]">
+                        Active Wallet
+                      </span>
+                      <span>{primaryLinked.walletProvider}</span>
+                      <span>·</span>
+                      <span className="font-mono normal-case">{primaryLinked.chainId}</span>
+                    </div>
+                    <div className="mt-1.5 flex items-center gap-2 font-mono text-[13.5px] font-medium">
+                      <span className="truncate">{primaryLinked.address}</span>
                       <button
                         type="button"
-                        disabled={busy}
-                        onClick={() => void handleDeleteLinked(primaryLinked.id)}
-                        aria-label={`Remove linked wallet ${primaryLinked.label}`}
-                        title="Disconnect wallet"
-                        className="rounded-full border border-[#9B4E56]/30 p-2 text-[#873B43] hover:bg-[#9B4E56]/10 dark:text-[#EBB0B7]"
+                        onClick={() => handleCopy(primaryLinked.address, primaryLinked.id)}
+                        aria-label="Copy wallet address"
+                        className="shrink-0 text-[#788081] hover:text-[#1D2425] dark:hover:text-white"
                       >
-                        <Trash2 className="h-3.5 w-3.5" />
+                        {copiedId === primaryLinked.id ? (
+                          <Check className="h-3.5 w-3.5 text-[#4A938A]" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
                       </button>
                     </div>
                   </div>
                 </div>
-              )}
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <span className="mr-2 font-serif text-[28px] font-normal tabular-nums leading-none">
+                    {primaryLinked.lastBalanceFormatted}{" "}
+                    <span className="font-sans text-[12px] text-[#6B7475]">
+                      {primaryLinked.lastSymbol}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleSyncLinked(primaryLinked.id)}
+                    className="inline-flex items-center gap-1.5 rounded-full border border-black/[0.12] px-3.5 py-1.5 text-[12px] font-medium hover:bg-black/[0.03] dark:border-white/[0.14]"
+                  >
+                    <RefreshCw className={`h-3 w-3 ${busy ? "animate-spin" : ""}`} />
+                    Sync
+                  </button>
+                  {primaryLinked.explorerUrl && (
+                    <a
+                      href={primaryLinked.explorerUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="inline-flex items-center gap-1 rounded-full border border-black/[0.12] px-3.5 py-1.5 text-[12px] font-medium hover:bg-black/[0.03] dark:border-white/[0.14]"
+                    >
+                      Explorer <ExternalLink className="h-3 w-3" />
+                    </a>
+                  )}
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => void handleDeleteLinked(primaryLinked.id)}
+                    aria-label={`Remove linked wallet ${primaryLinked.label}`}
+                    title="Disconnect wallet"
+                    className="rounded-full border border-[#9B4E56]/30 p-2 text-[#873B43] hover:bg-[#9B4E56]/10 dark:text-[#EBB0B7]"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
 
-              {totalOthers > 0 && (
-                <details className="mt-6 rounded-[16px] border border-black/[0.07] bg-white/60 px-5 py-3.5 dark:border-white/[0.08] dark:bg-white/[0.02]">
-                  <summary className="cursor-pointer select-none text-[12.5px] font-medium text-[#5C6566] hover:text-[#1D2425] dark:text-[#9CA6A8] dark:hover:text-white">
-                    Other saved wallets ({totalOthers})
-                  </summary>
-                  <div className="mt-3 divide-y divide-black/[0.06] dark:divide-white/[0.07]">
-                    {otherLinked.map((lw) => (
-                      <div key={lw.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-[12.5px]">
-                        <span className="flex min-w-0 items-center gap-2.5 font-mono">
-                          <Image src={logoForChain(lw.chainId)} alt="" width={18} height={18} unoptimized className="h-[18px] w-[18px] rounded-full object-contain" />
-                          <span className="truncate">{lw.address}</span>
-                          <span className="text-[11px] text-[#788081]">{lw.chainId}</span>
-                        </span>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => void handleDeleteLinked(lw.id)}
-                          aria-label={`Remove linked wallet ${lw.label}`}
-                          className="text-[11.5px] font-medium text-[#873B43] hover:underline dark:text-[#EBB0B7]"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ))}
-                    {otherNear.map((w) => (
-                      <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-[12.5px]">
-                        <span className="flex min-w-0 items-center gap-2.5 font-mono">
-                          <Image src="/chains/near.png" alt="" width={18} height={18} unoptimized className="h-[18px] w-[18px] rounded-full object-contain" />
-                          <span className="truncate">{w.accountId}</span>
-                          <span className="text-[11px] text-[#788081]">near:{w.network}</span>
-                        </span>
-                        <button
-                          type="button"
-                          disabled={busy}
-                          onClick={() => handleDisconnect(w.id)}
-                          aria-label={`Disconnect wallet ${w.name}`}
-                          className="text-[11.5px] font-medium text-[#873B43] hover:underline dark:text-[#EBB0B7]"
-                        >
-                          Remove
-                        </button>
-                      </div>
-                    ))}
+          {totalOthers > 0 && (
+            <details className="mt-6 rounded-[16px] border border-black/[0.07] bg-white/60 px-5 py-3.5 dark:border-white/[0.08] dark:bg-white/[0.02]">
+              <summary className="cursor-pointer select-none text-[12.5px] font-medium text-[#5C6566] hover:text-[#1D2425] dark:text-[#9CA6A8] dark:hover:text-white">
+                Other saved wallets ({totalOthers})
+              </summary>
+              <div className="mt-3 divide-y divide-black/[0.06] dark:divide-white/[0.07]">
+                {otherLinked.map((lw) => (
+                  <div key={lw.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-[12.5px]">
+                    <span className="flex min-w-0 items-center gap-2.5 font-mono">
+                      <Image src={logoForChain(lw.chainId)} alt="" width={18} height={18} unoptimized className="h-[18px] w-[18px] rounded-full object-contain" />
+                      <span className="truncate">{lw.address}</span>
+                      <span className="text-[11px] text-[#788081]">{lw.chainId}</span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => void handleDeleteLinked(lw.id)}
+                      aria-label={`Remove linked wallet ${lw.label}`}
+                      className="text-[11.5px] font-medium text-[#873B43] hover:underline dark:text-[#EBB0B7]"
+                    >
+                      Remove
+                    </button>
                   </div>
-                </details>
-              )}
-            </>
-          );
-        })()
+                ))}
+                {otherNear.map((w) => (
+                  <div key={w.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-[12.5px]">
+                    <span className="flex min-w-0 items-center gap-2.5 font-mono">
+                      <Image src="/chains/near.png" alt="" width={18} height={18} unoptimized className="h-[18px] w-[18px] rounded-full object-contain" />
+                      <span className="truncate">{w.accountId}</span>
+                      <span className="text-[11px] text-[#788081]">near:{w.network}</span>
+                    </span>
+                    <button
+                      type="button"
+                      disabled={busy}
+                      onClick={() => handleDisconnect(w.id)}
+                      aria-label={`Disconnect wallet ${w.name}`}
+                      className="text-[11.5px] font-medium text-[#873B43] hover:underline dark:text-[#EBB0B7]"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </details>
+          )}
+        </>
       )}
 
       <AnimatePresence>
@@ -575,6 +593,8 @@ export function WalletsPanel({
             />
             <motion.div
               key="export-dialog"
+              ref={exportModalRef}
+              tabIndex={-1}
               role="dialog"
               aria-modal="true"
               aria-label="Export private key"

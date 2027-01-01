@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import type { PaymentRequestRecord } from "@/lib/automa/types";
 import { PaymentStatusBadge } from "./StatusBadge";
+import { useDialogA11y } from "./useDialogA11y";
 
 interface PolicyTraceDrawerProps {
   request: PaymentRequestRecord | null;
@@ -32,6 +33,7 @@ export function PolicyTraceDrawer({
   onCancel,
 }: PolicyTraceDrawerProps) {
   const [note, setNote] = useState("");
+  const drawerRef = useDialogA11y<HTMLElement>(Boolean(request), onClose);
 
   return (
     <AnimatePresence>
@@ -47,6 +49,8 @@ export function PolicyTraceDrawer({
           />
           <motion.aside
             key="trace-panel"
+            ref={drawerRef}
+            tabIndex={-1}
             role="dialog"
             aria-modal="true"
             aria-label="Payment request trace"

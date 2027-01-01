@@ -54,13 +54,19 @@ export function decryptSecret(envelope: string): string {
 /**
  * Password hashing using Node's built-in scrypt with per-user 16-byte random salt.
  */
+const MAX_PASSWORD_LENGTH = 1024;
+
 export function hashPassword(password: string): string {
+  if (password.length > MAX_PASSWORD_LENGTH) {
+    throw new Error("Password exceeds maximum allowed length.");
+  }
   const salt = crypto.randomBytes(16);
   const derived = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
   return `scrypt:${salt.toString("base64")}:${derived.toString("base64")}`;
 }
 
 export function verifyPassword(password: string, stored: string): boolean {
+  if (password.length > MAX_PASSWORD_LENGTH) return false;
   const parts = stored.split(":");
   if (parts.length !== 3 || parts[0] !== "scrypt") return false;
   const salt = Buffer.from(parts[1], "base64");

@@ -74,7 +74,7 @@ export const site = {
       {
         index: "02",
         title: "Programmable Policy & Settlement",
-        body: "Enforce owner-defined limits, recipient allowlists, and verifiable settlement states directly on NEAR Protocol.",
+        body: "Enforce owner-defined limits, recipient allowlists, and verifiable settlement states in Automa's policy engine before on-chain settlement.",
         image: "/card-policy.webp",
         alt: "Minimal stippled concentric orbital rings representing bounded permissions",
       },

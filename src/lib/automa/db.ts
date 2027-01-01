@@ -232,8 +232,8 @@ export function getDb(): DatabaseSync {
   }
 
   const dir = path.dirname(dbPath);
-  if (!fs.existsSync(dir)) {
-    fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
+  if (!fs.existsSync(/*turbopackIgnore: true*/ dir)) {
+    fs.mkdirSync(/*turbopackIgnore: true*/ dir, { recursive: true, mode: 0o700 });
   }
 
   const db = new DatabaseSync(dbPath);
@@ -255,8 +255,8 @@ export function getDb(): DatabaseSync {
 
   // Enforce strict owner-only permissions on the SQLite database file
   try {
-    if (fs.existsSync(dbPath)) {
-      fs.chmodSync(dbPath, 0o600);
+    if (fs.existsSync(/*turbopackIgnore: true*/ dbPath)) {
+      fs.chmodSync(/*turbopackIgnore: true*/ dbPath, 0o600);
     }
   } catch {
     // Ignore on filesystems that do not support POSIX chmod

@@ -832,8 +832,8 @@ export const docs = {
       blocks: [
         {
           type: "note",
-          label: "Not a working API",
-          text: "The following examples are pseudocode for explaining the product model. They are not working Automa API calls and must not be used as if a public endpoint or SDK has been released.",
+          label: "Conceptual pseudocode",
+          text: "The examples below illustrate the product model conceptually. For the live Open Beta REST API endpoints and multi-chain inspection routes, see Section 23.",
         },
         { type: "h3", text: "17.1 Example payment request" },
         {
