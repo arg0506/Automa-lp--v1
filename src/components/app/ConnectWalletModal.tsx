@@ -5,6 +5,8 @@ import Image from "next/image";
 import { AnimatePresence, motion } from "framer-motion";
 import { ArrowRight, X } from "lucide-react";
 import AutomaLogo from "@/components/ui/AutomaLogo";
+import { ChainSelector } from "./ChainSelector";
+import { getOperatingChain, OPERATING_CHAINS } from "./chain-options";
 import { useDialogA11y } from "./useDialogA11y";
 import {
   authenticateWithWallet,
@@ -24,6 +26,8 @@ interface ConnectWalletModalProps {
   open: boolean;
   mainnetEnabled: boolean;
   purpose?: "connect" | "login";
+  activeChainId?: ChainId;
+  onChainChange?: (chainId: ChainId) => void;
   onClose: () => void;
   onUpdated?: (snapshot: DashboardSnapshot) => void;
   onLinked?: () => void;
@@ -33,27 +37,12 @@ interface ConnectWalletModalProps {
 
 type WalletMode = "choose" | "address" | "import" | "create";
 
-const ANY_CHAINS: Array<{ id: ChainId; label: string }> = [
-  { id: "near:testnet", label: "NEAR Testnet" },
-  { id: "near:mainnet", label: "NEAR Mainnet" },
-  { id: "eip155:8453", label: "Base" },
-  { id: "eip155:84532", label: "Base Sepolia" },
-  { id: "eip155:1", label: "Ethereum" },
-  { id: "eip155:42161", label: "Arbitrum One" },
-  { id: "eip155:10", label: "Optimism" },
-  { id: "eip155:137", label: "Polygon PoS" },
-  { id: "solana:mainnet", label: "Solana" },
-  { id: "solana:devnet", label: "Solana Devnet" },
-  { id: "bip122:000000000019d6689c085ae165831e93", label: "Bitcoin" },
-  { id: "bip122:00000000da84f2bafbbc53dee25a72ae", label: "Bitcoin Testnet4" },
-  { id: "sui:mainnet", label: "Sui" },
-  { id: "sui:testnet", label: "Sui Testnet" },
-];
-
 export function ConnectWalletModal({
   open,
   mainnetEnabled,
   purpose = "connect",
+  activeChainId,
+  onChainChange,
   onClose,
   onUpdated,
   onLinked,
@@ -90,9 +79,10 @@ export function ConnectWalletModal({
     if (!open) return;
     const timer = window.setTimeout(() => {
       setDetected(detectInstalledWallets());
+      if (activeChainId) setSelectedChainId(activeChainId);
     }, 0);
     return () => window.clearTimeout(timer);
-  }, [open]);
+  }, [open, activeChainId]);
 
   const notify = (message: string, tone: "ok" | "error" = "ok") => {
     if (tone === "error") setError(message);
@@ -120,10 +110,14 @@ export function ConnectWalletModal({
     setBusy(true);
     setBusyLabel(connector);
     try {
+      const targetChainId = activeChainId ?? selectedChainId;
+      const targetOpt = getOperatingChain(targetChainId);
       const wallet = await connectUniversalWallet(connector, {
-        nearNetwork,
-        preferredEvmChainId: "eip155:8453",
+        nearNetwork: targetChainId === "near:mainnet" ? "mainnet" : nearNetwork,
+        preferredEvmChainId:
+          targetOpt.family === "evm" ? targetOpt.id : "eip155:8453",
       });
+      onChainChange?.(wallet.chainId);
 
       if (purpose === "login") {
         const { user } = await authenticateWithWallet(wallet);
@@ -196,7 +190,8 @@ export function ConnectWalletModal({
         );
       }
 
-      if (selectedChainId.startsWith("near:")) {
+      const targetChain = activeOption.id;
+      if (targetChain.startsWith("near:")) {
         const res = await fetch("/api/v1/wallets", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -204,7 +199,7 @@ export function ConnectWalletModal({
             action: "connect",
             accountId: address,
             name: address,
-            network: selectedChainId === "near:mainnet" ? "mainnet" : "testnet",
+            network: targetChain === "near:mainnet" ? "mainnet" : "testnet",
           }),
         });
         const json = (await res.json()) as {
@@ -222,7 +217,7 @@ export function ConnectWalletModal({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "link",
-          chainId: selectedChainId,
+          chainId: targetChain,
           address,
           walletProvider: "Watch-Only",
         }),
@@ -313,6 +308,7 @@ export function ConnectWalletModal({
   const primaryBtnCls =
     "w-full rounded-[12px] bg-[#14191A] px-4 py-3 text-[13.5px] font-medium text-white transition-all hover:bg-[#0B0E0F] active:scale-[0.985] disabled:opacity-50 dark:bg-[#F5F5F4] dark:text-[#111516] dark:hover:bg-white";
 
+  const activeOption = getOperatingChain(activeChainId ?? selectedChainId);
   const providers: Array<{
     id: WalletConnectorId;
     title: string;
@@ -356,6 +352,9 @@ export function ConnectWalletModal({
       ready: detected.sui,
     },
   ];
+  const orderedProviders = [...providers].sort((a, b) =>
+    a.id === activeOption.connector ? -1 : b.id === activeOption.connector ? 1 : 0,
+  );
 
   return (
     <AnimatePresence>
@@ -427,13 +426,31 @@ export function ConnectWalletModal({
                 </h2>
                 <p className="mt-1.5 text-[13px] text-[#6B7475] dark:text-[#9CA6A8]">
                   {mode === "choose"
-                    ? "Select a wallet to continue."
+                    ? "Connect one wallet and pick the chain you operate on."
                     : mode === "address"
                       ? "Verify any account across 15 networks."
                       : mode === "import"
                         ? "Encrypted at rest with AES-256-GCM."
                         : "Fresh Ed25519 keypair on NEAR Testnet."}
                 </p>
+
+                {mode === "choose" && onChainChange && (
+                  <div className="mt-4 flex items-center justify-between gap-3 rounded-[14px] border border-black/[0.07] bg-[#FAFAF9] px-3.5 py-2.5 dark:border-white/[0.08] dark:bg-white/[0.03]">
+                    <span className="text-[11.5px] font-medium text-[#6B7475] dark:text-[#9CA6A8]">
+                      Operating chain
+                    </span>
+                    <ChainSelector
+                      value={activeOption.id}
+                      onChange={(cid) => {
+                        setSelectedChainId(cid);
+                        if (cid === "near:mainnet" && mainnetEnabled) setNearNetwork("mainnet");
+                        if (cid === "near:testnet") setNearNetwork("testnet");
+                        onChainChange(cid);
+                      }}
+                      compact
+                    />
+                  </div>
+                )}
 
                 {error && (
                   <p
@@ -445,15 +462,19 @@ export function ConnectWalletModal({
                 )}
 
                 {mode === "choose" && (
-                  <div className="mt-6">
+                  <div className="mt-5">
                     <div className="divide-y divide-black/[0.06] border-y border-black/[0.06] dark:divide-white/[0.07] dark:border-white/[0.07]">
-                      {providers.map((p) => (
+                      {orderedProviders.map((p) => {
+                        const isMatch = p.id === activeOption.connector;
+                        return (
                         <button
                           key={p.id}
                           type="button"
                           disabled={busy}
                           onClick={() => void handleConnectProvider(p.id)}
-                          className="group flex w-full items-center justify-between gap-3 py-3.5 text-left transition-opacity hover:opacity-75 disabled:opacity-50"
+                          className={`group flex w-full items-center justify-between gap-3 py-3.5 text-left transition-opacity hover:opacity-80 disabled:opacity-50 ${
+                            isMatch ? "" : "opacity-80"
+                          }`}
                         >
                           <div className="flex min-w-0 items-center gap-3.5">
                             <Image
@@ -465,8 +486,13 @@ export function ConnectWalletModal({
                               className="h-6 w-6 shrink-0 rounded-full object-contain transition-transform duration-200 group-hover:scale-105"
                             />
                             <div className="min-w-0">
-                              <div className="truncate text-[13.5px] font-medium text-[#111516] dark:text-[#F0F0EF]">
-                                {busyLabel === p.id ? `Opening ${p.title}…` : p.title}
+                              <div className="flex items-center gap-2 truncate text-[13.5px] font-medium text-[#111516] dark:text-[#F0F0EF]">
+                                <span>{busyLabel === p.id ? `Opening ${p.title}…` : p.title}</span>
+                                {isMatch && (
+                                  <span className="rounded-full bg-[#68A8A0]/15 px-2 py-0.5 text-[9.5px] font-semibold uppercase tracking-[0.08em] text-[#1E564F] dark:text-[#9DD1CA]">
+                                    For {activeOption.shortName}
+                                  </span>
+                                )}
                               </div>
                               <div className="truncate text-[11.5px] text-[#788081]">
                                 {p.subtitle}
@@ -483,7 +509,8 @@ export function ConnectWalletModal({
                             <ArrowRight className="h-3.5 w-3.5 text-[#8E9496] transition-transform group-hover:translate-x-0.5" />
                           </div>
                         </button>
-                      ))}
+                        );
+                      })}
                     </div>
 
                     <div className="mt-5 flex flex-wrap items-center justify-between gap-2 text-[12px] text-[#6B7475] dark:text-[#9CA6A8]">
@@ -544,13 +571,18 @@ export function ConnectWalletModal({
                 {mode === "address" && (
                   <form onSubmit={handleConnectByAddress} className="mt-6 space-y-3">
                     <select
-                      value={selectedChainId}
-                      onChange={(e) => setSelectedChainId(e.target.value as ChainId)}
+                      aria-label="Select blockchain network"
+                      value={activeOption.id}
+                      onChange={(e) => {
+                        const cid = e.target.value as ChainId;
+                        setSelectedChainId(cid);
+                        onChainChange?.(cid);
+                      }}
                       className={inputCls}
                     >
-                      {ANY_CHAINS.map((c) => (
+                      {OPERATING_CHAINS.map((c) => (
                         <option key={c.id} value={c.id}>
-                          {c.label}
+                          {c.name}
                         </option>
                       ))}
                     </select>

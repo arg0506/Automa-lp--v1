@@ -33,7 +33,10 @@ import type {
 } from "@/lib/automa/types";
 import { AuthGate } from "./AuthGate";
 import { ChainsPanel } from "./ChainsPanel";
+import { ChainSelector } from "./ChainSelector";
+import { getOperatingChain } from "./chain-options";
 import { ChatPanel } from "./ChatPanel";
+import type { ChainId } from "@/lib/automa/chains/types";
 import { CommandPalette, type PaletteCommand } from "./CommandPalette";
 import { ConnectWalletModal } from "./ConnectWalletModal";
 import { PoliciesPanel } from "./PoliciesPanel";
@@ -61,7 +64,7 @@ type TabId =
 const NAV_TABS: { id: TabId; label: string }[] = [
   { id: "overview", label: "Overview" },
   { id: "chat", label: "Chat" },
-  { id: "wallets", label: "Wallets" },
+  { id: "wallets", label: "Wallet" },
   { id: "agents", label: "Agents" },
   { id: "networks", label: "Networks" },
   { id: "activity", label: "Activity" },
@@ -84,7 +87,34 @@ export function AutomaWorkspace() {
   const [registerOpen, setRegisterOpen] = useState(false);
   const [connectWalletOpen, setConnectWalletOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [activeChainId, setActiveChainId] = useState<ChainId>("near:testnet");
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem("automa-active-chain") as ChainId | null;
+      if (saved) {
+        const t = window.setTimeout(() => setActiveChainId(saved), 0);
+        return () => window.clearTimeout(t);
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const handleChainChange = useCallback((nextChainId: ChainId) => {
+    setActiveChainId(nextChainId);
+    try {
+      window.localStorage.setItem("automa-active-chain", nextChainId);
+    } catch {
+      // ignore storage errors
+    }
+  }, []);
+
+  const activeChain = getOperatingChain(activeChainId);
   const [linkedRefreshKey, setLinkedRefreshKey] = useState(0);
+  const [linkedWallets, setLinkedWallets] = useState<
+    Array<{ id: string; chainId: string; address: string }>
+  >([]);
   const [rotatedKeyModal, setRotatedKeyModal] = useState<{
     agentSlug: string;
     key: string;
@@ -192,6 +222,26 @@ export function AutomaWorkspace() {
       return () => window.clearTimeout(t);
     }
   }, [authChecked, showToast]);
+
+  useEffect(() => {
+    if (!authChecked || unauthenticated) return;
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/v1/linked-wallets", { cache: "no-store" });
+        if (!res.ok || !active) return;
+        const json = (await res.json()) as {
+          wallets?: Array<{ id: string; chainId: string; address: string }>;
+        };
+        if (active) setLinkedWallets(json.wallets ?? []);
+      } catch {
+        // ignore background fetch errors
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [authChecked, unauthenticated, linkedRefreshKey]);
 
   const handleLogout = async () => {
     await fetch("/api/v1/auth/logout", { method: "POST" });
@@ -443,6 +493,25 @@ export function AutomaWorkspace() {
     );
   }
 
+  const primaryNearHeader =
+    snapshot.wallets.find((w) => `near:${w.network}` === activeChainId) ??
+    snapshot.wallets[0];
+  const primaryLinkedHeader =
+    linkedWallets.find((w) => w.chainId === activeChainId) ?? linkedWallets[0];
+  const activeWalletHeader =
+    primaryNearHeader && (activeChainId.startsWith("near:") || !primaryLinkedHeader)
+      ? {
+          address: primaryNearHeader.accountId,
+          logo: "/chains/near.png",
+        }
+      : primaryLinkedHeader
+        ? {
+            address: primaryLinkedHeader.address,
+            logo: getOperatingChain(primaryLinkedHeader.chainId).logo,
+          }
+        : null;
+  const hasAnyWallet = Boolean(activeWalletHeader);
+
   const selectedRequest: PaymentRequestRecord | null =
     snapshot.requests.find((r) => r.requestId === selectedRequestId) ?? null;
 
@@ -522,7 +591,7 @@ export function AutomaWorkspace() {
               })}
             </nav>
 
-            <div className="flex shrink-0 items-center gap-2.5">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 type="button"
                 onClick={() => setPaletteOpen(true)}
@@ -533,22 +602,30 @@ export function AutomaWorkspace() {
                 <Search className="h-3 w-3" aria-hidden="true" />
                 <kbd className="font-mono text-[10px]">⌘K</kbd>
               </button>
+              <ChainSelector value={activeChainId} onChange={handleChainChange} compact />
               <button
                 type="button"
                 onClick={() => setConnectWalletOpen(true)}
                 className={`inline-flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-[12.5px] font-medium transition-colors ${
-                  snapshot.wallets.length > 0
+                  activeWalletHeader
                     ? "border border-black/[0.1] bg-white text-[#1D2425] hover:bg-black/[0.03] dark:border-white/[0.12] dark:bg-[#1E2426] dark:text-[#F0F0EF]"
                     : "bg-[#1D2425] text-[#F5F5F3] hover:bg-[#0E1213] dark:bg-[#F0F0EF] dark:text-[#151A1B]"
                 }`}
               >
-                {snapshot.wallets.length > 0 ? (
+                {activeWalletHeader ? (
                   <>
-                    <span className="h-1.5 w-1.5 rounded-full bg-[#68A8A0]" />
-                    <span className="max-w-[110px] truncate font-mono text-[11.5px]">
-                      {snapshot.wallets[0].accountId.length > 16
-                        ? `${snapshot.wallets[0].accountId.slice(0, 6)}…${snapshot.wallets[0].accountId.slice(-4)}`
-                        : snapshot.wallets[0].accountId}
+                    <Image
+                      src={activeWalletHeader.logo}
+                      alt=""
+                      width={14}
+                      height={14}
+                      unoptimized
+                      className="h-3.5 w-3.5 shrink-0 rounded-full object-contain"
+                    />
+                    <span className="max-w-[104px] truncate font-mono text-[11.5px]">
+                      {activeWalletHeader.address.length > 16
+                        ? `${activeWalletHeader.address.slice(0, 6)}…${activeWalletHeader.address.slice(-4)}`
+                        : activeWalletHeader.address}
                     </span>
                   </>
                 ) : (
@@ -630,13 +707,16 @@ export function AutomaWorkspace() {
                   <div className="relative z-10 flex min-h-[250px] max-w-[600px] flex-col justify-between p-7 sm:min-h-[296px] sm:p-11 md:p-12">
                     <div>
                       <div className="inline-flex items-center gap-2 rounded-full border border-[#68A8A0]/25 bg-[#68A8A0]/10 px-3 py-1 text-[11px] font-medium uppercase tracking-[0.14em] text-[#1E564F] dark:border-[#68A8A0]/30 dark:bg-[#68A8A0]/12 dark:text-[#A4DDD6]">
-                        <span
-                          aria-hidden="true"
-                          className="animate-breathe h-1.5 w-1.5 rounded-full bg-[#4A9E94]"
+                        <Image
+                          src={activeChain.logo}
+                          alt=""
+                          width={14}
+                          height={14}
+                          unoptimized
+                          className="h-3.5 w-3.5 rounded-full object-contain"
                         />
-                        {snapshot.config.mainnetEnabled
-                          ? "Multi-Chain Treasury · Mainnet Live"
-                          : "Multi-Chain Treasury · 15 Networks"}
+                        {activeChain.name} ·{" "}
+                        {activeChain.directSigning ? "Live Signing" : "Read + MPC"}
                       </div>
 
                       <div className="mt-5 font-serif text-[clamp(3rem,5.4vw,4.3rem)] font-normal tabular-nums leading-[1.0] tracking-[-0.03em]">
@@ -684,7 +764,7 @@ export function AutomaWorkspace() {
                         onClick={() => setConnectWalletOpen(true)}
                         className="rounded-full border border-black/[0.12] bg-white/80 px-5 py-2.5 text-[13px] font-medium text-[#1D2425] backdrop-blur-sm transition-colors hover:bg-white dark:border-white/[0.16] dark:bg-white/[0.06] dark:text-[#F0F0EF] dark:hover:bg-white/[0.12]"
                       >
-                        {snapshot.wallets.length === 0 ? "Connect wallet" : "Add wallet"}
+                        {hasAnyWallet ? "Switch wallet" : "Connect wallet"}
                       </button>
                       <button
                         type="button"
@@ -702,8 +782,8 @@ export function AutomaWorkspace() {
                   {[
                     {
                       idx: "01",
-                      label: "Wallets",
-                      value: `${snapshot.summary.walletCount}`,
+                      label: "Active wallet",
+                      value: hasAnyWallet ? "1" : "0",
                       action: "Open →",
                       image: "/automa-premium-vault.jpg",
                       imageClass:
@@ -912,8 +992,11 @@ export function AutomaWorkspace() {
             {tab === "wallets" && (
               <WalletsPanel
                 wallets={snapshot.wallets}
+                activeChainId={activeChainId}
+                onChainChange={handleChainChange}
                 refreshKey={linkedRefreshKey}
                 onConnectClick={() => setConnectWalletOpen(true)}
+                onLinkedChanged={() => setLinkedRefreshKey((k) => k + 1)}
                 onOpenNetworks={() => setTab("networks")}
                 onUpdated={setSnapshot}
                 onToast={showToast}
@@ -1151,7 +1234,11 @@ export function AutomaWorkspace() {
                     </p>
                   </div>
                 </section>
-                <ChainsPanel onToast={showToast} />
+                <ChainsPanel
+                  key={activeChainId}
+                  initialChainId={activeChainId}
+                  onToast={showToast}
+                />
               </div>
             )}
 
@@ -1618,7 +1705,7 @@ npm run cli -- balance eip155:8453 0x000000000000000000000000000000000000dEaD US
         commands={[
           { id: "go-overview", label: "Overview", hint: "Tab", icon: "overview", onSelect: () => setTab("overview") },
           { id: "go-chat", label: "AI Chat", hint: "Tab", icon: "chat", onSelect: () => setTab("chat") },
-          { id: "go-wallets", label: "Wallets", hint: "Tab", icon: "wallets", onSelect: () => setTab("wallets") },
+          { id: "go-wallets", label: "Wallet", hint: "Tab", icon: "wallets", onSelect: () => setTab("wallets") },
           { id: "go-agents", label: "Agents & Policies", hint: "Tab", icon: "agents", onSelect: () => setTab("agents") },
           { id: "go-networks", label: "Networks (15 Chains)", hint: "Tab", icon: "networks", onSelect: () => setTab("networks") },
           { id: "go-activity", label: "Activity & Approvals", hint: "Tab", icon: "activity", onSelect: () => setTab("activity") },
@@ -1647,6 +1734,8 @@ npm run cli -- balance eip155:8453 0x000000000000000000000000000000000000dEaD US
         open={connectWalletOpen}
         mainnetEnabled={snapshot.config.mainnetEnabled}
         purpose="connect"
+        activeChainId={activeChainId}
+        onChainChange={handleChainChange}
         onClose={() => setConnectWalletOpen(false)}
         onUpdated={setSnapshot}
         onLinked={() => setLinkedRefreshKey((k) => k + 1)}

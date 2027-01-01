@@ -25,6 +25,7 @@ import type {
 } from "@/lib/automa/chains/types";
 
 interface ChainsPanelProps {
+  initialChainId?: string;
   onToast: (message: string, tone?: "ok" | "error") => void;
 }
 
@@ -37,7 +38,7 @@ const FAMILY_LABELS: Record<"all" | ChainFamily, string> = {
   move: "Move",
 };
 
-export function ChainsPanel({ onToast }: ChainsPanelProps) {
+export function ChainsPanel({ initialChainId, onToast }: ChainsPanelProps) {
   const [chains, setChains] = useState<ChainDirectoryItem[]>([]);
   const [oracle, setOracle] = useState<OracleSnapshot | null>(null);
   const [oracleBusy, setOracleBusy] = useState(false);
@@ -46,7 +47,9 @@ export function ChainsPanel({ onToast }: ChainsPanelProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Live address inspector state
-  const [selectedChainId, setSelectedChainId] = useState("eip155:8453");
+  const [selectedChainId, setSelectedChainId] = useState(
+    initialChainId || "eip155:8453",
+  );
   const [selectedAsset, setSelectedAsset] = useState("USDC");
   const [address, setAddress] = useState("");
   const [inspecting, setInspecting] = useState(false);
